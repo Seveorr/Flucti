@@ -356,6 +356,27 @@ const TRANSLATIONS = {
   "ref.hint": { es: "Es el que escribes en el recuadro de la lista y el que da nombre a cada tarea. Puede ser cualquier parámetro de texto.", ca: "És el que escrius al requadre de la llista i el que dona nom a cada tasca. Pot ser qualsevol paràmetre de text.", en: "It is what you type in the list box and what names each task. It can be any text parameter.", de: "Das ist, was du in das Feld der Liste schreibst und was jede Aufgabe benennt. Es kann jeder Textparameter sein." },
   "param.refBadge": { es: "referente", ca: "referent", en: "reference", de: "Referenz" },
 
+  /* Copia de seguridad: exportar e importar */
+  "data.heading": { es: "Copia de seguridad", ca: "Còpia de seguretat", en: "Backup", de: "Sicherung" },
+  "data.hint": {
+    es: "Guarda todas las tareas, listas y ajustes en un archivo, o recupéralos desde uno en este u otro navegador o dispositivo.",
+    ca: "Desa totes les tasques, llistes i ajustos en un fitxer, o recupera'ls des d'un en aquest o un altre navegador o dispositiu.",
+    en: "Save all your tasks, lists and settings to a file, or restore them from one in this or another browser or device.",
+    de: "Speichere alle Aufgaben, Listen und Einstellungen in einer Datei oder stelle sie aus einer Datei in diesem oder einem anderen Browser oder Gerät wieder her.",
+  },
+  "data.export": { es: "Exportar", ca: "Exporta", en: "Export", de: "Exportieren" },
+  "data.import": { es: "Importar", ca: "Importa", en: "Import", de: "Importieren" },
+  "data.exported": { es: "Archivo descargado.", ca: "Fitxer descarregat.", en: "File downloaded.", de: "Datei heruntergeladen." },
+  "data.import.confirm": {
+    es: "Se importarán {lists} listas y {tasks} tareas. Esto sustituye todo lo que hay ahora en este dispositivo (se guarda antes una copia y puedes deshacerlo con Ctrl+Z).",
+    ca: "S'importaran {lists} llistes i {tasks} tasques. Això substitueix tot el que hi ha ara en aquest dispositiu (abans es desa una còpia i ho pots desfer amb Ctrl+Z).",
+    en: "{lists} lists and {tasks} tasks will be imported. This replaces everything on this device now (a copy is saved first and you can undo it with Ctrl+Z).",
+    de: "Es werden {lists} Listen und {tasks} Aufgaben importiert. Das ersetzt alles, was jetzt auf diesem Gerät ist (vorher wird eine Kopie gespeichert, und du kannst es mit Strg+Z rückgängig machen).",
+  },
+  "data.import.apply": { es: "Sustituir e importar", ca: "Substitueix i importa", en: "Replace and import", de: "Ersetzen und importieren" },
+  "data.import.error": { es: "Este archivo no es una copia de seguridad de Flucti.", ca: "Aquest fitxer no és una còpia de seguretat de Flucti.", en: "This file is not a Flucti backup.", de: "Diese Datei ist keine Flucti-Sicherung." },
+  "data.import.done": { es: "Datos importados.", ca: "Dades importades.", en: "Data imported.", de: "Daten importiert." },
+
   // --- Existentes ---
   "settings.about": {
     es: "Acerca de",
@@ -708,6 +729,30 @@ const TRANSLATIONS = {
     ca: "Aquesta és una actualització que porta canvis importants. Introduïx el concepte de llistes dependents i permet més paràmetres personalitzats, com llista de procedència, requisits en grups així com l'agrupació dels paràmetres en grups paramètrics i paràmetre referent. A més, s'ha millorat la visualització de l'aplicació en general, i s'han solucionat innombrables errors menors.",
     en: "This is an update that brings important changes. It introduces the concept of dependent lists and allows for more customized parameters, such as source lists, requirements in groups, as well as the grouping of parameters into parametric groups and reference parameters. Additionally, the visualization of the application has been improved in general, and numerous minor errors have been fixed.",
     de: "Dies ist ein Update, das wichtige Änderungen mit sich bringt. Es führt das Konzept abhängiger Listen ein und ermöglicht mehr benutzerdefinierte Parameter, wie z.B. Quelllisten, Anforderungen in Gruppen sowie die Gruppierung der Parameter in parametrischen Gruppen und Bezugspunkte. Darüber hinaus wurde die Darstellung der Anwendung im Allgemeinen verbessert, und zahlreiche kleinere Fehler wurden behoben."
+  },
+  "about.versions.v009.label": {
+    es: "v.0.2.1-beta",
+    ca: "v.0.2.1-beta",
+    en: "v.0.2.1-beta",
+    de: "v.0.2.1-beta"
+  },
+  "about.versions.v009.date": {
+    es: "06/12/2026",
+    ca: "06/12/2026",
+    en: "06/12/2026",
+    de: "06/12/2026"
+  },
+  "about.versions.v009.title": {
+    es: "Migración de los datos",
+    ca: "Migració de les dades",
+    en: "Data migration",
+    de: "Datenmigration"
+  },
+  "about.versions.v009.body": {
+    es: "Se han añadido dos botones en la configuración, que te permiten importar y exportar tus datos de Flucti. Esto es útil para hacer copias de seguridad o para migrar tus datos a otro dispositivo o navegador.",
+    ca: "S'han afegit dos botons a la configuració, que et permeten importar i exportar les teves dades de Flucti. Això és útil per fer còpies de seguretat o per migrar les teves dades a un altre dispositiu o navegador.",
+    en: "Two buttons have been added to the settings, allowing you to import and export your Flucti data. This is useful for creating backups or migrating your data to another device or browser.",
+    de: "Zwei Schaltflächen wurden zur Konfiguration hinzugefügt, mit denen Sie Ihre Flucti-Daten importieren und exportieren können. Dies ist nützlich für das Erstellen von Sicherungskopien oder das Migrieren Ihrer Daten auf ein anderes Gerät oder Browser."
   },
 
 "about.me.title": {

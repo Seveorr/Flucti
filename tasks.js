@@ -2339,6 +2339,13 @@
         titleKey: "about.versions.v008.title",
         bodyKey: "about.versions.v008.body",
         openByDefault: false
+      },
+      {
+        versionKey: "about.versions.v009.label",
+        dateKey: "about.versions.v009.date",
+        titleKey: "about.versions.v009.title",
+        bodyKey: "about.versions.v009.body",
+        openByDefault: false
       }
     ];
 
@@ -2397,7 +2404,103 @@
     return wrapper;
   }
 
+  /* ------------------------------------------------------------------------
+     Còpia de seguretat: exportar tot (tasques, llistes, paràmetres, aspecte i idioma) a un fitxer .json i
+     importar-lo en un altre navegador o dispositiu. S'usa JSON (i no CSV) perquè conserva tota l'estructura.
+     ------------------------------------------------------------------------ */
+  const BACKUP_APP = "flucti";
+  const BACKUP_FORMAT = 1;
+  let pendingImport = null; // dades llegides d'un fitxer, a l'espera que l'usuari ho confirmi
+  let dataMessage = null; // { text, error } sota els botons
+
+  function exportData() {
+    const payload = { app: BACKUP_APP, format: BACKUP_FORMAT, exportedAt: new Date().toISOString(), language: I18n.current().code, data: state };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = h("a", { href: url, download: `flucti-${toDateString(Flucti.now())}.json` });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    dataMessage = { text: t("data.exported") };
+    renderSettings();
+  }
+
+  // Llegeix i valida un fitxer de còpia. No toca res fins que l'usuari confirma.
+  async function readBackup(file) {
+    pendingImport = null;
+    try {
+      const payload = JSON.parse(await file.text());
+      if (!payload || payload.app !== BACKUP_APP || !payload.data || typeof payload.data !== "object") throw new Error("format");
+      const imported = normalizeState(payload.data); // també posa al dia còpies de versions anteriors
+      pendingImport = { state: imported, language: payload.language, lists: imported.lists.length, tasks: imported.tasks.length };
+      dataMessage = null;
+    } catch {
+      dataMessage = { text: t("data.import.error"), error: true };
+    }
+    renderSettings();
+  }
+
+  function chooseBackupFile() {
+    const input = h("input", { type: "file", accept: ".json,application/json", onchange: () => input.files[0] && readBackup(input.files[0]) });
+    input.click();
+  }
+
+  // Substitueix les dades actuals per les importades. Abans es guarda una còpia de les d'ara i el canvi es pot desfer.
+  function applyImport() {
+    if (!pendingImport) return;
+    const { state: imported, language } = pendingImport;
+    try {
+      localStorage.setItem(`${STORAGE_KEY}:before-import`, JSON.stringify(state));
+    } catch {
+      /* sense emmagatzematge disponible */
+    }
+    state = imported;
+    saveState(); // queda a l'historial: Ctrl+Z ho desfà
+    pendingImport = null;
+    dataMessage = { text: t("data.import.done") };
+    if (LANGUAGES.some((l) => l.code === language)) I18n.set(language); // també torna a dibuixar tot
+    renderGrid();
+    renderSettings();
+  }
+
+  function dataSection() {
+    const button = (name, label, onclick) => h("button", { class: "data-btn", type: "button", onclick }, icon(name, 18), h("span", { text: label }));
+    return h(
+      "div",
+      { class: "data-box" },
+      h("span", { class: "field-label", text: t("data.heading") }),
+      h("p", { class: "settings-hint", text: t("data.hint") }),
+      pendingImport
+        ? h(
+          "div",
+          { class: "data-confirm" },
+          h("p", { text: t("data.import.confirm", { lists: pendingImport.lists, tasks: pendingImport.tasks }) }),
+          h(
+            "div",
+            { class: "form-actions" },
+            h("button", { class: "primary-btn", type: "button", text: t("data.import.apply"), onclick: applyImport }),
+            h("button", {
+              class: "text-btn",
+              type: "button",
+              text: t("param.cancel"),
+              onclick: () => {
+                pendingImport = null;
+                renderSettings();
+              },
+            })
+          )
+        )
+        : h("div", { class: "data-actions" }, button("download", t("data.export"), exportData), button("upload", t("data.import"), chooseBackupFile)),
+      dataMessage ? h("p", { class: dataMessage.error ? "form-error" : "settings-hint", role: dataMessage.error ? "alert" : "status", text: dataMessage.text }) : null
+    );
+  }
+
   function settingsMenu() {
+    return h("div", { class: "settings-home" }, settingsList(), dataSection());
+  }
+
+  function settingsList() {
     return h(
       "div",
       { class: "settings-menu" },
@@ -2431,6 +2534,10 @@
   }
 
   function renderSettings() {
+    if (settingsView !== null) {
+      pendingImport = null;
+      dataMessage = null;
+    }
     $("settings-back").hidden = settingsView === null;
     $("settings-title").textContent =
       settingsView === "params"
