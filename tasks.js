@@ -17,6 +17,9 @@
              highlight: qué tareas se resaltan { match, groups: [{ match, conditions: [{ param, op, value }] }], color, blink }
              (el orden del array es el orden en que se ven las listas)
      tasks:  tareas { id, listId, kind, title, values, recurrence, done, completedAt, createdAt }
+     events: períodos de los horarios { id, scheduleId, kind: "once", title, values (con period: { start, end, allDay }), taskIds, createdAt }
+             Un horario es una lista con kind "schedule" (days: 0 = automático, 1 a 7 = días fijos): se mueve, oculta y
+             renombra como cualquier lista, y sus parámetros (título, período y color por defecto) se editan igual.
 
    Norma: ninguna actualización borra las tareas guardadas. Al cambiar el formato de los datos se
    guarda antes una copia de seguridad, y las tareas completadas se marcan en vez de eliminarse.
@@ -24,11 +27,11 @@
 (() => {
   const { t, tn } = I18n;
   const { h, icon, uid, clone, dates, segmented, dropdown, datePicker, timePicker, richEditor, richHtml, richPlain } = UI;
-  const { toDateString, parseDateString, diffDays, todayString, addDays, addMonths, WEEK_ORDER, weekdayName } = dates;
+  const { toDateString, parseDateString, diffDays, todayString, addDays, addMonths, WEEK_ORDER, weekdayName, dayNumber, pad2 } = dates;
   const $ = (id) => document.getElementById(id);
 
   const STORAGE_KEY = "flucti:data:v1";
-  const STATE_VERSION = 4;
+  const STATE_VERSION = 5;
   const STRIKE_DELAY = 380; // tiempo que se ve la tarea tachada
   const LEAVE_DURATION = 320; // duración de la animación de salida
 
@@ -52,6 +55,14 @@
     return { text: text + (value.time ? ` ${value.time}` : ""), diff };
   }
 
+  // Texto de un período: "Todo el día", "10:00–11:30" o, si abarca varios días, "mié 12 nov 10:00 – jue 13 nov 09:00".
+  function periodText(p) {
+    const today = todayString();
+    const day = (x) => shortDate(x.date, today) + (p.allDay || !x.time ? "" : ` ${x.time}`);
+    if (p.start.date === p.end.date) return p.allDay ? t("event.allDay") : `${p.start.time}–${p.end.time}`;
+    return `${day(p.start)} – ${day(p.end)}`;
+  }
+
   /* ------------------------------------------------------------------------
      Parámetros de las tareas
      Los que trae la app tienen una definición fija (BUILTIN); del usuario solo se guarda
@@ -70,6 +81,9 @@
     planned: { type: "date", kinds: ["once", "recurring"] },
     source: { type: "text", kinds: ["once", "recurring"] }, // solo en las dependientes: nombre de la lista de la que viene la tarea
     energy: { type: "select", kinds: ["once", "recurring"] }, // sus opciones se editan como las de cualquier lista desplegable
+    // Solo en los horarios (event: true). Sus períodos son de un único tipo ("once"); el período no se puede quitar.
+    period: { type: "period", kinds: ["once"], alwaysRequired: true, fixed: true, event: true },
+    color: { type: "color", kinds: ["once"], event: true }, // color del período; sin él, el del tema
   };
 
   // Por defecto: descripción, vencimiento (hora opcional), planificación (opcional) y energía.
@@ -81,6 +95,13 @@
     { id: "repeat", once: false, recurring: true, required: true },
     { id: "planned", once: true, recurring: true, required: false },
     { id: "energy", once: true, recurring: true, required: false },
+  ];
+
+  // Parámetros de un horario al crearlo: título, período (inicio y final, o todo el día) y color.
+  const DEFAULT_EVENT_PARAMS = [
+    { id: "title", once: true, recurring: false, required: true, ref: true },
+    { id: "period", once: true, recurring: false, required: true },
+    { id: "color", once: true, recurring: false, required: false },
   ];
 
   // Opciones de la energía al empezar, de más a menos. Se pueden cambiar, quitar y añadir otras.
@@ -114,7 +135,7 @@
   const PALETTE = ["#2563eb", "#0d9488", "#16a34a", "#ca8a04", "#ea580c", "#dc2626", "#c026d3", "#64748b"];
   const DEFAULT_COLOR = PALETTE[0];
   const isColor = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
-  const defaultStyle = (id, ref = false) => (ref || id === "title" ? "title" : id === "description" ? "description" : id === "source" ? "tag" : "meta");
+  const defaultStyle = (id, ref = false) => (ref || id === "title" ? "title" : id === "description" ? "description" : id === "source" ? "tag" : id === "color" ? "hidden" : "meta");
 
   // Color del texto que se lee bien sobre un fondo (blanco u oscuro según lo claro que sea).
   function inkFor(color) {
@@ -131,6 +152,7 @@
       id,
       kind,
       name,
+      ...(kind === "schedule" ? { days: 0, height: 0, hour: 0 } : {}), // días a la vez (0 = automático), alto del bloque y alto de una hora en rem (0 = el de siempre)
       links: [],
       filter: { match: "all", groups: [] },
       hidden: false,
@@ -150,6 +172,7 @@
       lists: [list],
       currentListId: list.id,
       tasks: [],
+      events: [],
     };
   }
 
@@ -172,13 +195,13 @@
 
   // Parámetros válidos de una lista o de los de por defecto. Siempre hay uno (y solo uno) que es el referente:
   // un parámetro de texto o de texto largo (por defecto, el título).
-  function normalizeParams(raw) {
+  function normalizeParams(raw, scope = "task") {
     const params = [];
     const seen = new Set();
     for (const p of Array.isArray(raw) ? raw : []) {
       if (!p || typeof p.id !== "string" || seen.has(p.id)) continue;
       const def = BUILTIN[p.id];
-      if (def) {
+      if (def && (scope === "event" ? def.event || p.id === "title" : !def.event)) {
         seen.add(p.id);
         const entry = {
           id: p.id,
@@ -212,6 +235,7 @@
       ref = { ...DEFAULT_PARAMS[0] };
       params.unshift(ref);
     }
+    if (scope === "event" && !params.some((p) => p.id === "period")) params.splice(1, 0, { ...DEFAULT_EVENT_PARAMS[1] }); // el período nunca falta
     for (const p of params) delete p.ref;
     Object.assign(ref, { ref: true, once: true, recurring: true, required: true });
     return params;
@@ -256,6 +280,48 @@
     return { ...normalizeRequirements(raw), color: isColor(raw.color) ? raw.color : "auto", blink: raw.blink === true };
   }
 
+  // Períodos: { start: { date, time }, end: { date, time }, allDay }. "stamp" son los minutos desde 1970 (para comparar y sumar).
+  function stamp(p) {
+    return dayNumber(p.date) * 1440 + (p.time ? Number(p.time.slice(0, 2)) * 60 + Number(p.time.slice(3)) : 0);
+  }
+
+  function periodValid(p) {
+    if (!p || !p.start || !p.end || !p.start.date || !p.end.date) return false;
+    if (p.allDay) return p.end.date >= p.start.date;
+    return Boolean(p.start.time && p.end.time) && stamp(p.end) > stamp(p.start);
+  }
+
+  // Rellenado pero con el final antes del inicio (para avisar con un texto concreto).
+  function periodReversed(p) {
+    return Boolean(p && p.start.date && p.end.date && (p.allDay || (p.start.time && p.end.time))) && !periodValid(p);
+  }
+
+  function normalizePeriod(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const part = (x) => ({ date: x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) ? x.date : "", time: x && /^\d{2}:\d{2}$/.test(x.time) ? x.time : "" });
+    const period = { start: part(raw.start), end: part(raw.end), allDay: raw.allDay === true };
+    if (period.allDay) period.start.time = period.end.time = "";
+    return periodValid(period) ? period : null;
+  }
+
+  // Repetición de un período (como la de las tareas recurrentes): la fecha de inicio del período es su ancla.
+  function normalizeRecurrence(raw, anchor) {
+    if (!raw || typeof raw !== "object") return null;
+    if (raw.mode === "weekdays" && Array.isArray(raw.days)) {
+      const days = [...new Set(raw.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
+      return days.length ? { mode: "weekdays", days, anchor } : null;
+    }
+    if (raw.mode === "interval" && Number.isInteger(raw.every) && raw.every >= 1 && raw.every <= 999 && ["day", "week", "month", "year"].includes(raw.unit)) {
+      return { mode: "interval", every: raw.every, unit: raw.unit, anchor };
+    }
+    return null;
+  }
+
+  function fromStamp(n) {
+    const minutes = n % 1440;
+    return { date: addDays("1970-01-01", Math.floor(n / 1440)), time: `${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}` };
+  }
+
   // Listas de origen de una dependiente.
   function normalizeLinks(raw) {
     const links = [];
@@ -288,7 +354,14 @@
       .filter((l) => l && typeof l.id === "string")
       .map((l) => ({
         id: l.id,
-        kind: l.kind === "linked" ? "linked" : "own",
+        kind: l.kind === "linked" || l.kind === "schedule" ? l.kind : "own",
+        ...(l.kind === "schedule"
+          ? {
+            days: Number.isInteger(l.days) && l.days >= 1 && l.days <= 7 ? l.days : 0,
+            height: Number.isFinite(l.height) && l.height >= 8 && l.height <= 90 ? l.height : 0,
+            hour: Number.isFinite(l.hour) && l.hour >= 1.5 && l.hour <= 12 ? l.hour : 0,
+          }
+          : {}),
         links: l.kind === "linked" ? normalizeLinks(l.links) : [],
         filter: normalizeRequirements(l.filter),
         name: typeof l.name === "string" && l.name.trim() ? l.name : null,
@@ -298,7 +371,10 @@
           ? l.sort.filter((s) => s && typeof s.by === "string" && (s.dir === "asc" || s.dir === "desc")).map((s) => ({ by: s.by, dir: s.dir }))
           : clone(DEFAULT_SORT),
         // Las listas guardadas antes de tener parámetros propios conservan los que había.
-        params: Array.isArray(l.params) ? normalizeParams(l.params) : clone(params),
+        params:
+          l.kind === "schedule"
+            ? normalizeParams(Array.isArray(l.params) ? l.params : DEFAULT_EVENT_PARAMS, "event")
+            : Array.isArray(l.params) ? normalizeParams(l.params) : clone(params),
         layout: normalizeLayout(l.layout),
         highlight: normalizeHighlight(l.highlight),
       }));
@@ -334,8 +410,33 @@
       tasks.push(task);
     }
 
+    // Períodos de los horarios. Si sus fechas no valen se conservan como "todo el día" en la fecha en que se crearon.
+    const schedules = lists.filter((l) => l.kind === "schedule");
+    const taskIds = new Set(tasks.map((x) => x.id));
+    const events = [];
+    for (const x of Array.isArray(data.events) ? data.events : []) {
+      if (!x || typeof x !== "object" || typeof x.id !== "string" || !schedules.some((l) => l.id === x.scheduleId)) continue;
+      const createdAt = Number.isFinite(x.createdAt) ? x.createdAt : Date.now();
+      const values = x.values && typeof x.values === "object" ? x.values : {};
+      const day = toDateString(new Date(createdAt));
+      const period = normalizePeriod(values.period) || { start: { date: day, time: "" }, end: { date: day, time: "" }, allDay: true };
+      const recurrence = normalizeRecurrence(x.recurrence, period.start.date);
+      events.push({
+        id: x.id,
+        scheduleId: x.scheduleId,
+        kind: "once",
+        title: typeof x.title === "string" ? x.title : "—",
+        values: { ...values, period },
+        ...(recurrence ? { recurrence } : {}),
+        taskIds: [...new Set(Array.isArray(x.taskIds) ? x.taskIds.filter((id) => taskIds.has(id)) : [])],
+        listIds: [...new Set(Array.isArray(x.listIds) ? x.listIds.filter((id) => lists.some((l) => l.id === id && l.kind !== "schedule")) : [])],
+        sort: x.sort === "desc" ? "desc" : "asc", // orden alfabético de las tareas sueltas del período
+        createdAt,
+      });
+    }
+
     const current = lists.find((l) => l.id === data.currentListId && !l.hidden) || lists.find((l) => !l.hidden);
-    return { version: STATE_VERSION, params, lists, currentListId: current.id, tasks };
+    return { version: STATE_VERSION, params, lists, currentListId: current.id, tasks, events };
   }
 
   // Recoge las tareas de versiones anteriores de la app (lista simple, por cuenta o con sincronización).
@@ -421,6 +522,12 @@
   }
 
   function saveState() {
+    const alive = new Set(state.tasks.map((x) => x.id));
+    const lists = new Set(state.lists.map((l) => l.id));
+    for (const e of state.events) {
+      e.taskIds = e.taskIds.filter((id) => alive.has(id)); // una tarea o una lista eliminada sale de los períodos
+      e.listIds = e.listIds.filter((id) => lists.has(id));
+    }
     const json = JSON.stringify(state);
     persist(json);
     if (json === history.current) return;
@@ -475,6 +582,7 @@
       kinds: def ? def.kinds : ["once", "recurring"],
       ref: p.ref === true, // referente de la lista: se escribe en su recuadro y da nombre a las tareas
       locked: p.ref === true, // el referente no se quita, no se oculta ni se hace opcional
+      fixed: Boolean(def && def.fixed), // el período de un horario no se quita
       fixedRequired: p.ref === true || Boolean(def && def.alwaysRequired),
       options: (def ? def.type : p.type) === "select" ? resolveOptions(p) : null,
       name: def ? t(`param.${p.id}`) : p.name,
@@ -856,6 +964,8 @@
     if (!hasValue(value)) return null;
     const labeled = style === "meta" && !info.builtin; // los parámetros propios, como dato, llevan su nombre delante
 
+    if (info.type === "period") return periodValid(value) ? { text: periodText(value) } : null;
+    if (info.type === "color") return isColor(value) ? { text: info.name, color: value } : null;
     if (info.type === "date") {
       if (!value.date) return null;
       if (info.id === "planned") {
@@ -910,6 +1020,29 @@
     );
   }
 
+  // Los parámetros de una tarea (o de un período) en el orden y con el aspecto de la lista.
+  function entryBlocks(task, list, infos) {
+    const blocks = [];
+    let row = null;
+    for (const entry of layoutOf(list)) {
+      if (entry.style === "hidden") continue;
+      const node = entryNode(task, infos.get(entry.id), entry);
+      if (!node) continue;
+      if (entry.style === "title" || entry.style === "description") {
+        blocks.push(node);
+        row = null;
+      } else {
+        if (!row) {
+          row = h("div", { class: "task-meta" });
+          blocks.push(row);
+        }
+        row.append(node);
+      }
+    }
+
+    return blocks;
+  }
+
   function taskElement(task, list, entering) {
     const infos = new Map(allParams(list.params).map((p) => [p.id, p]));
     const hl = highlightOf(task, list); // las tareas que cumplen el resaltado de la lista
@@ -931,24 +1064,7 @@
       },
     });
 
-    // Los parámetros salen en el orden y con el aspecto de la lista.
-    const blocks = [];
-    let row = null;
-    for (const entry of layoutOf(list)) {
-      if (entry.style === "hidden") continue;
-      const node = entryNode(task, infos.get(entry.id), entry);
-      if (!node) continue;
-      if (entry.style === "title" || entry.style === "description") {
-        blocks.push(node);
-        row = null;
-      } else {
-        if (!row) {
-          row = h("div", { class: "task-meta" });
-          blocks.push(row);
-        }
-        row.append(node);
-      }
-    }
+    const blocks = entryBlocks(task, list, infos); // los parámetros, en el orden y con el aspecto de la lista
 
     const body = h("div", { class: "task-body", onclick: () => openTaskDialogForEdit(task.real || task) }, blocks);
     item.append(h("div", { class: "task-row" }, h("div", { class: "task-content" }, checkbox, body)));
@@ -1056,14 +1172,9 @@
     );
   }
 
-  // full: la lista a pantalla completa (se abre pulsando su título).
-  function buildCard(list, enteringId, full = false) {
-    const linked = list.kind === "linked";
-    const items = linked ? tasksOfLinked(list) : state.tasks.filter((x) => x.listId === list.id);
-    const pending = sortTasks(items.filter((x) => !x.done), list.sort, list.params);
-    const completed = list.showCompleted ? items.filter((x) => x.done).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)) : [];
-
-    const count = pending.length ? h("span", { class: "card-count", text: String(pending.length) }) : null;
+  // Cabecera de una tarjeta (lista u horario): asa para moverla, título, número de tareas y opciones.
+  function cardHead(list, total, full) {
+    const count = total ? h("span", { class: "card-count", text: String(total) }) : null;
     const options = h(
       "button",
       { class: "icon-btn", type: "button", "aria-haspopup": "dialog", "aria-label": `${t("list.options")}: ${listName(list)}`, onclick: () => openListDialog(list.id) },
@@ -1102,6 +1213,19 @@
         options
       );
 
+    return head;
+  }
+
+  // full: la lista a pantalla completa (se abre pulsando su título).
+  function buildCard(list, enteringId, full = false) {
+    if (list.kind === "schedule") return scheduleCard(list, full);
+    const linked = list.kind === "linked";
+    const items = linked ? tasksOfLinked(list) : state.tasks.filter((x) => x.listId === list.id);
+    const pending = sortTasks(items.filter((x) => !x.done), list.sort, list.params);
+    const completed = list.showCompleted ? items.filter((x) => x.done).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)) : [];
+
+    const head = cardHead(list, pending.length, full);
+
     return h(
       "section",
       { class: `list-card${full ? " list-card-full" : ""}`, dataset: { list: list.id }, "aria-label": listName(list) },
@@ -1118,6 +1242,486 @@
         )
         : null
     );
+  }
+
+  /* ------------------------------------------------------------------------
+     Horarios: una lista de tipo "schedule" cuyos períodos (state.events) se ven por días y horas.
+     Los períodos se pintan con las mismas piezas que las tareas (aspecto de los parámetros) y llevan
+     tareas: las sueltas que se les añaden y las de las listas que tengan asignadas (en el orden de cada lista).
+     Completarlas aquí las completa también en su lista.
+     ------------------------------------------------------------------------ */
+  const viewStart = new Map(); // primer día que se ve de cada horario (no se guarda: al recargar vuelve a hoy)
+  const schedScroll = new Map(); // desplazamiento vertical de cada horario (proporción), para no perderlo al redibujar
+  let placing = null; // { scheduleId, taskId } o { scheduleId, listId }: se está eligiendo el período al que añadir una tarea o una lista
+  let expandedEventId = null; // período abierto a pantalla completa
+  let zoomTimer = 0;
+
+  const clock = (minutes) => `${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}`;
+  const daysOf = (list) => list.days || (wide.matches ? 7 : 1); // automático: 1 día en pantallas pequeñas, 7 en grandes
+  const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
+  // Primer día visible: una semana entera empieza en lunes; con otra cantidad de días, en el día elegido (por defecto hoy).
+  function firstDay(list) {
+    const base = viewStart.get(list.id) || todayString();
+    return daysOf(list) === 7 ? addDays(base, -((parseDateString(base).getDay() + 6) % 7)) : base;
+  }
+
+  function rangeLabel(from, to) {
+    const locale = I18n.current().locale;
+    if (from === to) return new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(parseDateString(from));
+    const format = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
+    return format.formatRange ? format.formatRange(parseDateString(from), parseDateString(to)) : `${format.format(parseDateString(from))} – ${format.format(parseDateString(to))}`;
+  }
+
+  // ¿Empieza una repetición en este día? (la primera es la fecha del propio período)
+  function occursOn(rec, date) {
+    if (date < rec.anchor) return false;
+    if (rec.mode === "weekdays") return rec.days.includes(parseDateString(date).getDay());
+    const diff = diffDays(date, rec.anchor);
+    if (rec.unit === "day") return diff % rec.every === 0;
+    if (rec.unit === "week") return diff % (7 * rec.every) === 0;
+    const [y1, m1] = rec.anchor.split("-").map(Number);
+    const [y2, m2] = date.split("-").map(Number);
+    const months = (y2 - y1) * 12 + (m2 - m1);
+    return months % (rec.unit === "year" ? 12 * rec.every : rec.every) === 0 && addMonths(rec.anchor, months) === date;
+  }
+
+  // Los períodos (con su fecha de cada repetición) que tocan los días entre "from" y "to".
+  function occurrencePeriods(ev, from, to) {
+    const p = ev.values.period;
+    if (!ev.recurrence) return [p];
+    const span = diffDays(p.end.date, p.start.date);
+    const out = [];
+    for (let d = addDays(from, -span); d <= to; d = addDays(d, 1)) {
+      if (occursOn(ev.recurrence, d)) out.push({ start: { date: d, time: p.start.time }, end: { date: addDays(d, span), time: p.end.time }, allDay: p.allDay });
+    }
+    return out;
+  }
+
+  // Lo que cae en cada día visible: períodos de todo el día y trozos de hora (un período largo se parte por días).
+  function segmentsByDay(list, days) {
+    const out = new Map(days.map((d) => [d, { allDay: [], timed: [] }]));
+    for (const ev of state.events) {
+      if (ev.scheduleId !== list.id) continue;
+      for (const p of occurrencePeriods(ev, days[0], days[days.length - 1])) {
+        const occ = ev.recurrence ? { ...ev, values: { ...ev.values, period: p }, source: ev } : ev; // cada repetición se ve con sus fechas
+        if (p.allDay) {
+          for (const d of days) if (d >= p.start.date && d <= p.end.date) out.get(d).allDay.push(occ);
+          continue;
+        }
+        const from = stamp(p.start);
+        const to = stamp(p.end);
+        for (const d of days) {
+          const base = dayNumber(d) * 1440;
+          const a = Math.max(from, base) - base;
+          const b = Math.min(to, base + 1440) - base;
+          if (b > a) out.get(d).timed.push({ ev: occ, from: a, to: b });
+        }
+      }
+    }
+    return out;
+  }
+
+  // Los que se solapan se reparten el ancho de la columna (carriles).
+  function assignLanes(segments) {
+    segments.sort((a, b) => a.from - b.from || b.to - a.to);
+    const ends = [];
+    let cluster = [];
+    let clusterEnd = 0;
+    const close = () => {
+      const lanes = Math.max(...cluster.map((s) => s.lane)) + 1;
+      cluster.forEach((s) => (s.lanes = lanes));
+      cluster = [];
+      ends.length = 0;
+      clusterEnd = 0;
+    };
+    for (const s of segments) {
+      if (cluster.length && s.from >= clusterEnd) close();
+      let lane = ends.findIndex((end) => end <= s.from);
+      if (lane === -1) lane = ends.length;
+      ends[lane] = s.to;
+      s.lane = lane;
+      cluster.push(s);
+      clusterEnd = Math.max(clusterEnd, s.to);
+    }
+    if (cluster.length) close();
+    return segments;
+  }
+
+  const nameOfTask = (id) => {
+    const task = state.tasks.find((x) => x.id === id);
+    return task ? nameOf(task, listById(task.listId).params) : "";
+  };
+  const targetName = (target) => (target.taskId ? nameOfTask(target.taskId) : target.listId ? listName(listById(target.listId)) : "");
+
+  // Las tareas de una lista, ordenadas como en su tarjeta.
+  function tasksIn(list) {
+    const items = list.kind === "linked" ? tasksOfLinked(list) : state.tasks.filter((x) => x.listId === list.id);
+    const pending = sortTasks(items.filter((x) => !x.done), list.sort, list.params);
+    const completed = list.showCompleted ? items.filter((x) => x.done).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)) : [];
+    return { pending, completed };
+  }
+
+  // Las tareas de un período, en grupos: primero las de cada lista asignada (con el orden de esa lista) y después las sueltas,
+  // en orden alfabético (o al revés).
+  function eventGroups(ev) {
+    const groups = [];
+    const seen = new Set();
+    for (const id of ev.listIds) {
+      const list = state.lists.find((l) => l.id === id && l.kind !== "schedule");
+      if (!list) continue;
+      const { pending, completed } = tasksIn(list);
+      const tasks = [...pending, ...completed].filter((x) => !seen.has((x.real || x).id));
+      tasks.forEach((x) => seen.add((x.real || x).id));
+      groups.push({ list, tasks });
+    }
+    const locale = I18n.current().locale;
+    const label = (x) => nameOf(x, listById(x.listId).params);
+    const loose = ev.taskIds
+      .map((id) => state.tasks.find((x) => x.id === id))
+      .filter((x) => x && !seen.has(x.id))
+      .sort((a, b) => label(a).localeCompare(label(b), locale, { sensitivity: "base" }) * (ev.sort === "desc" ? -1 : 1));
+    if (loose.length) groups.push({ list: null, tasks: loose });
+    return groups;
+  }
+
+  function pickEvent(ev) {
+    if (placing && placing.scheduleId === ev.scheduleId) {
+      if (placing.taskId && !ev.taskIds.includes(placing.taskId)) ev.taskIds.push(placing.taskId); // se añade la tarea (o la lista) a ese período
+      if (placing.listId && !ev.listIds.includes(placing.listId)) ev.listIds.push(placing.listId);
+      placing = null;
+      saveState();
+      renderGrid();
+      return;
+    }
+    openEvent(ev.id);
+  }
+
+  function pickSlot(list, date, minutes, allDay = false) {
+    const target = placing && placing.scheduleId === list.id ? { taskId: placing.taskId, listId: placing.listId } : null;
+    placing = null;
+    openEventDialog(list, { date, minutes, allDay }, target);
+  }
+
+  // Tarea dentro de un período: se completa desde aquí y se completa en su lista.
+  function eventTask(task) {
+    const real = task.real || task;
+    const name = nameOf(task, listById(task.listId).params);
+    const row = h("li", { class: `ev-task${task.done ? " is-completed" : ""}`, onclick: (event) => event.stopPropagation() });
+    row.append(
+      h("input", {
+        type: "checkbox",
+        class: "check",
+        checked: task.done === true,
+        "aria-label": t("task.complete", { name }),
+        onchange: (event) => {
+          if (task.done && !event.target.checked) restoreTask(real);
+          else if (!task.done && event.target.checked) completeTask(real, row, { showCompleted: true });
+        },
+      }),
+      h("span", { class: "ev-task-name", text: name })
+    );
+    return row;
+  }
+
+  function eventBlock(list, ev, seg, infos) {
+    const real = ev.source || ev; // una repetición es el mismo período
+    const tasks = eventGroups(real).flatMap((g) => g.tasks);
+    const color = isColor(ev.values.color) ? ev.values.color : null;
+    const style = [color ? `--ev:${color}` : null, seg ? `--s:${seg.from};--e:${seg.to};--lane:${seg.lane};--lanes:${seg.lanes}` : null].filter(Boolean).join(";");
+    return h(
+      "div",
+      {
+        class: `sched-event${seg ? "" : " is-allday"}`,
+        style: style || null,
+        role: "button",
+        tabindex: "0",
+        onclick: () => pickEvent(real),
+        onkeydown: (event) => {
+          if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            pickEvent(real);
+          }
+        },
+      },
+      entryBlocks(ev, list, infos),
+      tasks.length ? h("ul", { class: "ev-tasks" }, tasks.map(eventTask)) : null
+    );
+  }
+
+  // Zoom: con Mayús + rueda cambia lo que ocupa una hora; la hora que está bajo el puntero se queda donde está.
+  function zoomSchedule(list, scroll, event, full) {
+    const card = scroll.closest(".sched-card");
+    const body = scroll.querySelector(".sched-body");
+    const rem = remPx();
+    const oldPx = body.querySelector(".sched-col").offsetHeight / 24;
+    const current = oldPx / rem;
+    const next = Math.min(12, Math.max(1.5, current * ((event.deltaY || event.deltaX) < 0 ? 1.12 : 1 / 1.12)));
+    if (next === current) return;
+    const hours = (event.clientY - body.getBoundingClientRect().top) / oldPx;
+    card.style.setProperty("--hour", `${next}rem`);
+    (full ? fullView : scroll).scrollTop += hours * (next * rem - oldPx);
+    list.hour = Math.round(next * 100) / 100;
+    clearTimeout(zoomTimer);
+    zoomTimer = setTimeout(saveState, 300);
+  }
+
+  // Altura del bloque: se arrastra su arista inferior (o con las flechas arriba y abajo).
+  function resizeHandle(list) {
+    const handle = h("div", {
+      class: "sched-resize",
+      role: "separator",
+      tabindex: "0",
+      "aria-orientation": "horizontal",
+      "aria-label": t("sched.resize"),
+      onpointerdown: (event) => {
+        if (event.button) return;
+        event.preventDefault();
+        const scroll = handle.parentElement.querySelector(".sched-scroll");
+        const rem = remPx();
+        const startY = event.clientY;
+        const startHeight = scroll.offsetHeight;
+        let size = startHeight / rem;
+        Flucti.dragging = true;
+        document.body.classList.add("is-resizing");
+        const move = (e) => {
+          size = Math.min(90, Math.max(8, (startHeight + e.clientY - startY) / rem));
+          scroll.style.setProperty("--h", `${size}rem`);
+        };
+        const end = () => {
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", end);
+          window.removeEventListener("pointercancel", end);
+          Flucti.dragging = false;
+          document.body.classList.remove("is-resizing");
+          list.height = Math.round(size * 10) / 10;
+          saveState();
+          renderGrid(); // las columnas se vuelven a igualar
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", end);
+        window.addEventListener("pointercancel", end);
+      },
+      onkeydown: (event) => {
+        const by = { ArrowUp: -2, ArrowDown: 2 }[event.key];
+        if (!by) return;
+        event.preventDefault();
+        list.height = Math.min(90, Math.max(8, (list.height || 26) + by));
+        saveState();
+        renderGrid();
+        const again = document.querySelector(`[data-list="${list.id}"] .sched-resize`);
+        if (again) again.focus();
+      },
+    });
+    return handle;
+  }
+
+  function scheduleBody(list, full) {
+    const n = daysOf(list);
+    const first = firstDay(list);
+    const days = Array.from({ length: n }, (_, i) => addDays(first, i));
+    const today = todayString();
+    const now = Flucti.now();
+    const infos = new Map(allParams(list.params).map((p) => [p.id, p]));
+    const segments = segmentsByDay(list, days);
+    const go = (date) => {
+      viewStart.set(list.id, date);
+      renderGrid();
+    };
+    const step = (glyph, name, to) => h("button", { class: "icon-btn small", type: "button", "aria-label": t(name), onclick: () => go(to) }, icon(glyph, 16));
+    const newPeriod = () => pickSlot(list, days.includes(today) ? today : days[0], Math.min(23, now.getHours() + 1) * 60);
+
+    // « ‹ fechas › »: las flechas simples mueven lo que se ve (un día, tres… o una semana) y las dobles, un mes. Pulsando las fechas se
+    // abre un calendario para ir a cualquier día (con flechas de mes y de año).
+    const nav = h(
+      "div",
+      { class: "sched-nav" },
+      step("chevronsLeft", "cal.prev", addMonths(first, -1)),
+      step("chevronLeft", "sched.prev", addDays(first, -n)),
+      h("div", { class: "sched-goto" }, datePicker({ value: "", placeholder: rangeLabel(days[0], days[n - 1]), label: t("sched.goto"), viewAt: first, yearNav: true, onChange: go })),
+      step("chevron", "sched.next", addDays(first, n)),
+      step("chevronsRight", "cal.next", addMonths(first, 1)),
+      h("button", { class: "icon-btn small", type: "button", "aria-haspopup": "dialog", "aria-label": t("sched.newEvent"), onclick: newPeriod }, icon("plus", 18))
+    );
+
+    const banner =
+      placing && placing.scheduleId === list.id
+        ? h(
+          "div",
+          { class: "sched-placing", role: "status" },
+          h("span", { text: t("sched.placing", { name: targetName(placing) }) }),
+          h("button", {
+            class: "icon-btn small",
+            type: "button",
+            "aria-label": t("param.cancel"),
+            onclick: () => {
+              placing = null;
+              renderGrid();
+            },
+          }, icon("close", 16))
+        )
+        : null;
+
+    const head = h(
+      "div",
+      { class: "sched-head" },
+      h("span"),
+      days.map((d) =>
+        h(
+          "div",
+          { class: `sched-day${d === today ? " is-today" : ""}` },
+          h("span", { class: "sched-wd", text: weekdayName(parseDateString(d).getDay()) }),
+          h("span", { class: "sched-num", text: String(parseDateString(d).getDate()) })
+        )
+      ),
+      h("span", { class: "sched-allday-label" }),
+      days.map((d) =>
+        h(
+          "div",
+          { class: "sched-allday", onclick: (event) => event.target === event.currentTarget && pickSlot(list, d, 0, true) },
+          segments.get(d).allDay.map((ev) => eventBlock(list, ev, null, infos))
+        )
+      )
+    );
+
+    const body = h(
+      "div",
+      { class: "sched-body" },
+      h("div", { class: "sched-hours", "aria-hidden": "true" }, Array.from({ length: 24 }, (_, i) => h("span", { text: i ? clock(i * 60) : "" }))),
+      days.map((d) => {
+        const col = h("div", {
+          class: `sched-col${d === today ? " is-today" : ""}`,
+          onclick: (event) => {
+            if (event.target !== col) return;
+            const rect = col.getBoundingClientRect();
+            const slot = Math.max(0, Math.min(47, Math.floor(((event.clientY - rect.top) / rect.height) * 48) || 0));
+            pickSlot(list, d, slot * 30); // tramos de media hora
+          },
+        });
+        if (d === today) col.append(h("div", { class: "sched-now", "aria-hidden": "true", style: `--s:${now.getHours() * 60 + now.getMinutes()}` })); // la hora de ahora
+        col.append(...assignLanes(segments.get(d).timed).map((seg) => eventBlock(list, seg.ev, seg, infos)));
+        return col;
+      })
+    );
+
+    const scroll = h("div", {
+      class: "sched-scroll",
+      style: `--days:${n};--h:${list.height || 26}rem`,
+      onscroll: (event) => schedScroll.set(list.id, event.target.scrollTop / event.target.scrollHeight),
+      onwheel: (event) => {
+        if (!event.shiftKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        zoomSchedule(list, scroll, event, full);
+      },
+    }, head, body);
+    return [nav, banner, scroll, full ? null : resizeHandle(list)];
+  }
+
+  function scheduleCard(list, full) {
+    return h(
+      "section",
+      { class: `list-card sched-card${full ? " list-card-full" : ""}`, style: list.hour ? `--hour:${list.hour}rem` : null, dataset: { list: list.id }, "aria-label": listName(list) },
+      cardHead(list, 0, full),
+      scheduleBody(list, full)
+    );
+  }
+
+  // Un período a pantalla completa: sus tareas con el aspecto de su lista, para verlas mejor.
+  function eventFull(ev) {
+    const list = state.lists.find((l) => l.id === ev.scheduleId);
+    const meta = [periodText(ev.values.period)];
+    if (ev.recurrence) meta.push(repeatSummary(ev.recurrence));
+    const groups = eventGroups(ev);
+    const sections = groups.map((g) =>
+      h(
+        "div",
+        { class: "period-group" },
+        g.list ? h("h3", { class: "completed-title", text: `${listName(g.list)} · ${g.tasks.length}` }) : null,
+        h("ul", { class: "list" }, g.tasks.map((x) => taskElement(x, g.list || listById(x.listId), false)))
+      )
+    );
+    const name = nameOf(ev, list.params);
+    return h(
+      "section",
+      { class: "list-card list-card-full period-view", "aria-label": name },
+      h(
+        "header",
+        { class: "card-head" },
+        h("button", { class: "icon-btn", type: "button", "aria-label": t("list.back"), onclick: closeEvent }, icon("chevronLeft", 22)),
+        h("h2", { class: "card-title", text: name }),
+        h("button", { class: "icon-btn", type: "button", "aria-haspopup": "dialog", "aria-label": `${t("event.dialog.edit")}: ${name}`, onclick: () => openEventDialogForEdit(ev) }, icon("dots", 22))
+      ),
+      h("p", { class: "period-meta", text: meta.join(" · ") }),
+      ...sections,
+      h("p", { class: "card-empty", text: t("event.empty"), hidden: groups.some((g) => g.tasks.length > 0) })
+    );
+  }
+
+  function openEvent(id) {
+    expandedEventId = id;
+    fullView.hidden = false;
+    fullView.scrollTop = 0;
+    Flucti.openDialogs.add(fullView); // bloquea el desplazamiento de la página, como las ventanas
+    document.documentElement.classList.add("modal-open");
+    renderGrid();
+  }
+
+  function closeEvent() {
+    if (!expandedEventId) return;
+    expandedEventId = null;
+    if (!expandedId) {
+      fullView.hidden = true;
+      $("list-full-body").replaceChildren();
+      Flucti.openDialogs.delete(fullView);
+      if (!Flucti.openDialogs.size) document.documentElement.classList.remove("modal-open");
+    }
+    renderGrid();
+  }
+
+  // Al dibujar (o recolocar) los horarios, cada uno vuelve a donde estaba; la primera vez se ve desde una hora antes de ahora.
+  function restoreSchedScroll() {
+    for (const el of document.querySelectorAll(".sched-scroll")) {
+      const card = el.closest("[data-list]");
+      if (!card || !el.scrollHeight) continue;
+      const saved = schedScroll.get(card.dataset.list);
+      el.scrollTop = (saved ?? Math.min(16, Math.max(0, Flucti.now().getHours() - 1)) / 24) * el.scrollHeight;
+    }
+  }
+
+  // Añadir una tarea (o una lista) a un horario: se elige el horario (o se crea uno) y luego el período donde va.
+  const pickDialog = $("pick-dialog");
+
+  function menuRow(text, glyph, onclick) {
+    return h("button", { class: "menu-row", type: "button", onclick }, h("span", { class: "menu-text", text }), icon(glyph, 18));
+  }
+
+  function openSchedulePicker(target) {
+    const rows = state.lists
+      .filter((l) => l.kind === "schedule")
+      .map((l) => menuRow(listName(l), "chevron", () => (pickDialog.close(), startPlacing(target, l.id))));
+    const add = menuRow(t("sched.new"), "plus", () => {
+      const list = makeList({ name: t("sched.default"), kind: "schedule", params: DEFAULT_EVENT_PARAMS });
+      state.lists.push(list);
+      saveState();
+      pickDialog.close();
+      startPlacing(target, list.id);
+    });
+    $("pick-body").replaceChildren(...rows, add);
+    Flucti.openDialog(pickDialog);
+  }
+
+  function startPlacing(target, scheduleId) {
+    const list = state.lists.find((l) => l.id === scheduleId);
+    if (list.hidden) {
+      list.hidden = false;
+      saveState();
+    }
+    placing = { ...target, scheduleId };
+    viewStart.delete(scheduleId);
+    if (expandedEventId) closeEvent();
+    if (expandedId === scheduleId) renderGrid();
+    else openFull(scheduleId);
   }
 
   // Pone las listas visibles en el orden de "ids" (las ocultas conservan su sitio).
@@ -1233,6 +1837,8 @@
 
   function closeFull() {
     if (!expandedId) return;
+    placing = null;
+    expandedEventId = null;
     expandedId = null;
     fullView.hidden = true;
     $("list-full-body").replaceChildren();
@@ -1242,12 +1848,12 @@
   }
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && expandedId && [...Flucti.openDialogs].every((d) => d === fullView)) closeFull();
+    if (event.key === "Escape" && (expandedId || expandedEventId) && [...Flucti.openDialogs].every((d) => d === fullView)) (expandedEventId ? closeEvent() : closeFull());
   });
 
   function createList(name, kind = "own") {
     // Una independiente empieza con los parámetros por defecto; una dependiente, con los de sus listas de origen.
-    const list = makeList({ name, kind, params: kind === "linked" ? DEFAULT_PARAMS.slice(0, 1) : state.params });
+    const list = makeList({ name, kind, params: kind === "linked" ? DEFAULT_PARAMS.slice(0, 1) : kind === "schedule" ? DEFAULT_EVENT_PARAMS : state.params });
     if (kind === "linked") syncLinkedParams(list);
     state.lists.push(list);
     saveState();
@@ -1262,7 +1868,7 @@
 
   function renderNewMenu() {
     $("new-body").replaceChildren(
-      ...["own", "linked"].map((kind) =>
+      ...["own", "linked", "schedule"].map((kind) =>
         h(
           "button",
           {
@@ -1305,8 +1911,8 @@
       class: "add-input",
       type: "text",
       maxlength: 30,
-      placeholder: t("list.new.placeholder"),
-      "aria-label": t("list.new.placeholder"),
+      placeholder: t(newKind === "schedule" ? "sched.new.placeholder" : "list.new.placeholder"),
+      "aria-label": t(newKind === "schedule" ? "sched.new.placeholder" : "list.new.placeholder"),
       value: newListDraft,
       oninput: (event) => (newListDraft = event.target.value),
     });
@@ -1346,6 +1952,11 @@
   // El recuadro de "Nueva lista" cuenta como una tarjeta más, la última. En pantallas pequeñas solo hay una
   // columna y el orden es el mismo.
   function placeCards(cards) {
+    splitCards(cards);
+    restoreSchedScroll();
+  }
+
+  function splitCards(cards) {
     const [left, right] = $("lists-grid").children;
     left.replaceChildren(...cards); // primero todas juntas, a la misma anchura que tendrán después
     right.replaceChildren();
@@ -1369,7 +1980,7 @@
 
   // Vuelve a repartir las tarjetas que ya están en pantalla (al cambiar el ancho o cargarse la tipografía).
   function rebalance() {
-    if (focusedKey || expandedId || Flucti.dragging) return; // no se mueve nada mientras se escribe, se arrastra o hay una lista abierta
+    if (focusedKey || expandedId || expandedEventId || Flucti.dragging) return; // no se mueve nada mientras se escribe, se arrastra o hay una lista abierta
     placeCards([...$("lists-grid").querySelectorAll(":scope > .lists-col > *")]);
   }
 
@@ -1387,7 +1998,18 @@
       Flucti.openDialogs.delete(fullView);
       if (!Flucti.openDialogs.size) document.documentElement.classList.remove("modal-open");
     }
-    if (open) {
+    const period = expandedEventId && state.events.find((x) => x.id === expandedEventId);
+    if (expandedEventId && !period) {
+      expandedEventId = null; // el período se eliminó
+      if (!expandedId) {
+        fullView.hidden = true;
+        Flucti.openDialogs.delete(fullView);
+        if (!Flucti.openDialogs.size) document.documentElement.classList.remove("modal-open");
+      }
+    }
+    if (period) {
+      $("list-full-body").replaceChildren(eventFull(period));
+    } else if (open) {
       $("list-full-body").replaceChildren(buildCard(open, enteringId, true));
     } else {
       const cards = [...visibleLists().map((list) => buildCard(list, enteringId)), newListCard()];
@@ -1395,6 +2017,7 @@
       placeCards(cards);
     }
     rendering = false;
+    restoreSchedScroll();
 
     const el = restore === NEW_KEY ? newListInput : restore ? inputs.get(restore) : null;
     if (el) {
@@ -1408,10 +2031,13 @@
      Cerrarla guarda la tarea; sin título se descarta; si falta un campo obligatorio no se guarda
      y se avisa de cuál es.
      ------------------------------------------------------------------------ */
-  let draft = null; // { listId, kind, values, recurrence, showErrors, editingTaskId }
-  const draftParams = () => listById(draft.listId).params; // los parámetros de la lista de la tarea
+  let draft = null; // { listId, kind, values, recurrence, showErrors, editingTaskId } (en un período: scheduleId, taskIds, listIds, sort, repeats)
+  let lastSavedTaskId = null; // la tarea que acaba de guardar la ventana (para añadirla a un horario)
+  // los parámetros de la lista de la tarea (o del horario del período)
+  const draftParams = () => (draft.scheduleId ? state.lists.find((l) => l.id === draft.scheduleId) : listById(draft.listId)).params;
 
   const isEmptyValue = (info, v) => {
+    if (info.type === "period") return !periodValid(v);
     if (info.type === "date") return !(v && v.date);
     if (info.type === "checkbox") return !v;
     if (info.type === "textarea") return richPlain(v) === "";
@@ -1420,6 +2046,7 @@
 
   function isMissing(info) {
     if (info.id === "repeat") return !recurrenceValid(draft.recurrence);
+    if (info.id === "period") return !periodValid(draft.values.period) || (draft.repeats && !recurrenceValid(draft.recurrence));
     if (!info.required) return false;
     return isEmptyValue(info, draft.values[info.id]);
   }
@@ -1443,6 +2070,7 @@
     const missing = draft.showErrors ? missingParams() : [];
     let text = "";
     if (draft.showErrors && titleEmpty()) text = t("task.error.title");
+    else if (missing.some((p) => p.id === "period") && periodReversed(draft.values.period)) text = t("event.error.order");
     else if (missing.length) text = t("task.error.missing", { names: missing.map((p) => p.name).join(", ") });
     $("task-error").textContent = text;
   }
@@ -1550,6 +2178,163 @@
     return host;
   }
 
+  // Inicio y final de un período (o solo las fechas, si dura todo el día) y su repetición. Al mover el inicio, el final se mueve igual:
+  // se conserva la duración.
+  function periodControl() {
+    const p = draft.values.period;
+    const rows = {};
+    let duration = stamp(p.end) - stamp(p.start);
+    const showEnd = () => {
+      rows.end.date.picker.set(p.end.date);
+      rows.end.time.picker.set(p.end.time);
+    };
+    const moved = (key) => {
+      if (key === "start" && p.start.date && Number.isFinite(duration)) {
+        const end = fromStamp(stamp(p.start) + duration);
+        p.end.date = end.date;
+        p.end.time = p.allDay ? "" : end.time;
+        showEnd();
+      } else if (p.end.date && p.start.date && stamp(p.end) >= stamp(p.start)) {
+        duration = stamp(p.end) - stamp(p.start);
+      }
+      refreshTaskError();
+    };
+    const part = (key) => {
+      const v = p[key];
+      const time = timePicker({ value: v.time, label: `${t(`event.${key}`)}: ${t("event.time")}`, placeholder: t("event.time"), disabled: p.allDay, onChange: (x) => ((v.time = x), moved(key)) });
+      const date = datePicker({ value: v.date, label: t(`event.${key}`), placeholder: t("field.date"), onChange: (x) => ((v.date = x), moved(key)) });
+      rows[key] = { date, time };
+      return h("div", { class: "field-group" }, h("span", { class: "field-label", text: t(`event.${key}`) }), h("div", { class: "date-row" }, date, time));
+    };
+    const allDay = h(
+      "label",
+      { class: "check-row" },
+      h("input", {
+        type: "checkbox",
+        checked: p.allDay,
+        onchange: (event) => {
+          p.allDay = event.target.checked;
+          for (const key of ["start", "end"]) {
+            p[key].time = p.allDay ? "" : key === "start" ? "09:00" : "10:00"; // sin "todo el día" vuelven unas horas por defecto
+            rows[key].time.picker.set(p[key].time);
+            rows[key].time.picker.setDisabled(p.allDay);
+          }
+          if (!p.allDay && stamp(p.end) <= stamp(p.start)) {
+            const end = fromStamp(stamp(p.start) + 60);
+            p.end.date = end.date;
+            p.end.time = end.time;
+            showEnd();
+          }
+          duration = stamp(p.end) - stamp(p.start);
+          refreshTaskError();
+        },
+      }),
+      t("event.allDay")
+    );
+    // Repetir: las mismas reglas que las tareas recurrentes (cada N días, semanas, meses o años, o ciertos días de la semana).
+    const repeatHost = h("div", { class: "period-repeat" });
+    const paintRepeat = () => repeatHost.replaceChildren(...(draft.repeats ? [recurrenceControl()] : []));
+    const repeat = h(
+      "label",
+      { class: "check-row" },
+      h("input", {
+        type: "checkbox",
+        checked: draft.repeats,
+        onchange: (event) => {
+          draft.repeats = event.target.checked;
+          paintRepeat();
+          refreshTaskError();
+        },
+      }),
+      t("event.repeat")
+    );
+    paintRepeat();
+    return h("div", { class: "period-control" }, allDay, part("start"), part("end"), repeat, repeatHost);
+  }
+
+  // Color del período: los de la paleta, uno libre o el del tema.
+  function colorControl(info) {
+    const host = h("div");
+    const paint = () =>
+      host.replaceChildren(
+        colorPicker(draft.values[info.id] || "auto", (color) => {
+          if (color === "auto") delete draft.values[info.id];
+          else draft.values[info.id] = color;
+          paint();
+        }, { auto: true })
+      );
+    paint();
+    return host;
+  }
+
+  // Tareas que lleva el período (las sueltas se añaden desde las opciones de cada tarea).
+  function attachedTasks() {
+    const rows = draft.taskIds
+      .map((id) => state.tasks.find((x) => x.id === id))
+      .filter(Boolean)
+      .map((task) =>
+        h(
+          "div",
+          { class: "attached-row" },
+          h("span", { text: nameOfTask(task.id) }),
+          h("button", {
+            class: "icon-btn small",
+            type: "button",
+            "aria-label": `${t("event.untask")}: ${nameOfTask(task.id)}`,
+            onclick: () => {
+              draft.taskIds = draft.taskIds.filter((id) => id !== task.id);
+              renderTaskFields();
+            },
+          }, icon("close", 16))
+        )
+      );
+    return h("div", { class: "field-group" }, h("span", { class: "field-label", text: t("event.tasks") }), rows.length ? rows : h("p", { class: "settings-hint", text: t("event.tasks.empty") }));
+  }
+
+  // Listas asignadas al período (sus tareas salen solas, en el orden de cada lista), tareas sueltas y, si no hay listas, su orden alfabético.
+  function eventExtras() {
+    const lists = state.lists.filter((l) => l.kind !== "schedule");
+    const assigned = h(
+      "div",
+      { class: "field-group" },
+      h("span", { class: "field-label", text: t("event.lists") }),
+      h("p", { class: "settings-hint", text: t("event.lists.hint") }),
+      h(
+        "div",
+        { class: "check-group stacked" },
+        lists.map((l) =>
+          h(
+            "label",
+            { class: "check-row" },
+            h("input", {
+              type: "checkbox",
+              checked: draft.listIds.includes(l.id),
+              onchange: (event) => {
+                draft.listIds = event.target.checked ? [...draft.listIds, l.id] : draft.listIds.filter((id) => id !== l.id);
+                renderTaskFields(); // el orden alfabético solo se ofrece sin listas
+              },
+            }),
+            listName(l)
+          )
+        )
+      )
+    );
+    const sort = draft.listIds.length
+      ? null
+      : h(
+        "div",
+        { class: "field-group" },
+        h("span", { class: "field-label", text: t("event.sort") }),
+        dropdown({
+          value: draft.sort,
+          label: t("event.sort"),
+          options: [{ value: "asc", label: t("event.sort.asc") }, { value: "desc", label: t("event.sort.desc") }],
+          onChange: (value) => (draft.sort = value),
+        })
+      );
+    return [assigned, attachedTasks(), sort].filter(Boolean);
+  }
+
   function buildField(info) {
     const missing = draft.showErrors && !info.ref && isMissing(info);
     const group = h("div", { class: `field-group${missing ? " invalid" : ""}`, dataset: { param: info.id } });
@@ -1602,12 +2387,16 @@
       group.append(label("div"), dateControl(info));
     } else if (info.type === "recurrence") {
       group.append(label("div"), recurrenceControl());
+    } else if (info.type === "period") {
+      group.append(label("div"), periodControl());
+    } else if (info.type === "color") {
+      group.append(label("div"), colorControl(info));
     }
     return group;
   }
 
   function renderTaskFields() {
-    $("task-fields").replaceChildren(...paramsFor(draftParams(), draft.kind).map(buildField));
+    $("task-fields").replaceChildren(...paramsFor(draftParams(), draft.kind).map(buildField), ...(draft.scheduleId ? eventExtras() : []));
     refreshTaskError();
   }
 
@@ -1618,7 +2407,8 @@
   function paintDeleteTask() {
     const button = $("task-delete-btn");
     button.hidden = !(draft && draft.editingTaskId);
-    button.textContent = t(deleteTaskArmed ? "task.delete.confirm" : "task.delete");
+    button.textContent = t(deleteTaskArmed ? "task.delete.confirm" : draft && draft.scheduleId ? "event.delete" : "task.delete");
+    $("task-sched-btn").hidden = !draft || Boolean(draft.scheduleId); // en las tareas: añadirla a un horario
   }
 
   function renderTaskDialog() {
@@ -1691,17 +2481,97 @@
     Flucti.openDialog($("task-dialog"));
   }
 
-  function taskFromDraft() {
-    const kind = draft.kind;
+  // Nuevo período en un horario: en el tramo pulsado (una hora de duración) o todo el día. Si viene de una tarea o de una lista,
+  // la lleva dentro.
+  function openEventDialog(list, { date, minutes, allDay }, target) {
+    deleteTaskArmed = false;
+    const start = { date, time: allDay ? "" : clock(minutes) };
+    const end = allDay ? { date, time: "" } : fromStamp(stamp(start) + 60);
+    const from = target || {};
+    draft = {
+      scheduleId: list.id,
+      kind: "once",
+      values: { [refOf(list.params)]: targetName(from), period: { start, end, allDay: Boolean(allDay) } },
+      recurrence: { mode: "interval", every: 1, unit: "week", days: [] },
+      repeats: false,
+      showErrors: false,
+      taskIds: from.taskId ? [from.taskId] : [],
+      listIds: from.listId ? [from.listId] : [],
+      sort: "asc",
+    };
+    $("task-dialog-title").textContent = t("event.dialog.new");
+    $("task-dialog-list").textContent = listName(list);
+    renderTaskDialog();
+    Flucti.openDialog($("task-dialog"));
+  }
+
+  function openEventDialogForEdit(ev) {
+    deleteTaskArmed = false;
+    const list = state.lists.find((l) => l.id === ev.scheduleId);
+    draft = {
+      scheduleId: ev.scheduleId,
+      kind: "once",
+      values: clone(ev.values),
+      recurrence: ev.recurrence ? { days: [], ...clone(ev.recurrence) } : { mode: "interval", every: 1, unit: "week", days: [] },
+      repeats: Boolean(ev.recurrence),
+      showErrors: false,
+      editingTaskId: ev.id,
+      taskIds: [...ev.taskIds],
+      listIds: [...ev.listIds],
+      sort: ev.sort,
+    };
+    draft.values.title = ev.title;
+    $("task-dialog-title").textContent = t("event.dialog.edit");
+    $("task-dialog-list").textContent = listName(list);
+    renderTaskDialog();
+    Flucti.openDialog($("task-dialog"));
+  }
+
+  function saveEventFromDraft() {
+    const index = draft.editingTaskId ? state.events.findIndex((x) => x.id === draft.editingTaskId) : -1;
+    const values = collectValues("once");
+    const rec = draft.recurrence;
+    const recurrence = draft.repeats
+      ? rec.mode === "weekdays"
+        ? { mode: "weekdays", days: [...rec.days].sort((a, b) => a - b), anchor: values.period.start.date }
+        : { mode: "interval", every: Math.floor(rec.every), unit: rec.unit, anchor: values.period.start.date }
+      : null;
+    const event = {
+      id: index === -1 ? uid() : draft.editingTaskId,
+      scheduleId: draft.scheduleId,
+      kind: "once",
+      title: cleanTitle(draft.values.title || ""),
+      values,
+      ...(recurrence ? { recurrence } : {}),
+      taskIds: [...draft.taskIds],
+      listIds: [...draft.listIds],
+      sort: draft.sort,
+      createdAt: index === -1 ? Date.now() : state.events[index].createdAt,
+    };
+    if (index === -1) state.events.push(event);
+    else state.events[index] = event;
+    saveState();
+    closeTaskDialog();
+    renderGrid();
+  }
+
+  function collectValues(kind) {
     const values = {};
     for (const info of paramsFor(draftParams(), kind)) {
       if (info.id === "title" || info.id === "repeat") continue;
       const v = draft.values[info.id];
       if (isEmptyValue(info, v)) continue;
       if (info.type === "date") values[info.id] = { date: v.date, time: v.time || "" };
+      else if (info.type === "period") values[info.id] = normalizePeriod(v);
       else if (info.type === "number") values[info.id] = Number(v);
       else values[info.id] = typeof v === "string" ? v.trim() : v;
     }
+    return values;
+  }
+
+  function taskFromDraft() {
+    const kind = draft.kind;
+    const values = collectValues(kind);
 
     const task = {
       id: uid(),
@@ -1763,6 +2633,10 @@
       renderTaskFields();
       return;
     }
+    if (draft.scheduleId) {
+      saveEventFromDraft();
+      return;
+    }
     const task = taskFromDraft();
 
     if (draft.editingTaskId) {
@@ -1782,6 +2656,7 @@
       state.tasks.push(task);
     }
 
+    lastSavedTaskId = draft.editingTaskId || task.id;
     saveState();
     closeTaskDialog();
     titleDrafts.delete(listId);
@@ -1797,7 +2672,7 @@
   const blankOption = (n = 0) => ({ id: uid(), label: "", color: PALETTE[n % PALETTE.length] });
   const newParamForm = () => ({ name: "", type: "text", options: [blankOption()], once: true, recurring: true, required: false, error: false, editId: null, builtin: false });
   const settingsScope = { list: null, form: null, rerender: () => renderSettings() };
-  const listScope = { list: null, form: null, rerender: () => renderListDialog() };
+  const listScope = { list: null, form: null, event: false, rerender: () => renderListDialog() }; // event: los parámetros son los de un horario
   const scopeParams = (scope) => (scope.list ? scope.list.params : state.params);
   const setScopeParams = (scope, params) => {
     if (scope.list) scope.list.params = params;
@@ -1807,7 +2682,7 @@
   function afterParamsChange(scope) {
     saveState();
     renderGrid();
-    if (scope.list && $("task-dialog").open && draft && draft.listId === scope.list.id) renderTaskFields();
+    if (scope.list && $("task-dialog").open && draft && (draft.listId === scope.list.id || draft.scheduleId === scope.list.id)) renderTaskFields();
   }
 
   function paramCheck(scope, p, info, field, label) {
@@ -1843,12 +2718,16 @@
       });
     return h(
       "div",
-      { class: "param-row" },
+      { class: scope.event ? "param-row param-row-event" : "param-row" },
       h("div", { class: "param-name" }, name, h("small", { text: info.ref ? `${t(`type.${info.type}`)} · ${t("param.refBadge")}` : t(`type.${info.type}`) })),
-      h("div", { class: "param-cell" }, paramCheck(scope, p, info, "once", t("kind.once"))),
-      h("div", { class: "param-cell" }, paramCheck(scope, p, info, "recurring", t("kind.recurring"))),
+      ...(scope.event
+        ? []
+        : [
+          h("div", { class: "param-cell" }, paramCheck(scope, p, info, "once", t("kind.once"))),
+          h("div", { class: "param-cell" }, paramCheck(scope, p, info, "recurring", t("kind.recurring"))),
+        ]),
       h("div", { class: "param-cell" }, paramCheck(scope, p, info, "required", t("param.required"))),
-      info.locked
+      info.locked || info.fixed
         ? h("span")
         : h(
           "button",
@@ -1870,9 +2749,10 @@
   // Vuelve a poner un parámetro predefinido que se quitó, en su sitio.
   function restoreParam(scope, id) {
     const params = scopeParams(scope);
-    const def = DEFAULT_PARAMS.find((p) => p.id === id);
+    const defaults = scope.event ? DEFAULT_EVENT_PARAMS : DEFAULT_PARAMS;
+    const def = defaults.find((p) => p.id === id);
     if (!def || hasParam(params, id)) return;
-    const order = DEFAULT_PARAMS.map((p) => p.id);
+    const order = defaults.map((p) => p.id);
     const later = order.slice(order.indexOf(id) + 1);
     const at = params.findIndex((p) => later.includes(p.id));
     const copy = { ...def };
@@ -2028,7 +2908,7 @@
           if (target.type === "select" || isEnergy) target.options = list;
         }
       } else {
-        const param = { id: uid(), type: f.type, name, once: f.once, recurring: f.recurring, required: f.required };
+        const param = { id: uid(), type: f.type, name, once: scope.event ? true : f.once, recurring: scope.event ? false : f.recurring, required: f.required };
         if (f.type === "select") param.options = list;
         params.push(param);
       }
@@ -2059,7 +2939,9 @@
         }),
       editing ? null : typeSelect,
       editor,
-      editing ? null : h("div", { class: "check-group" }, check("once", t("kind.once")), check("recurring", t("kind.recurring")), check("required", t("param.required"))),
+      editing
+        ? null
+        : h("div", { class: "check-group" }, ...(scope.event ? [] : [check("once", t("kind.once")), check("recurring", t("kind.recurring"))]), check("required", t("param.required"))),
       f.error ? h("p", { class: "form-error", role: "alert", text: t("param.error") }) : null,
       h(
         "div",
@@ -2107,16 +2989,17 @@
     );
     const grid = h("div", { class: "param-grid", role: "group", "aria-label": t("settings.params") });
     grid.append(
-      h("div", { class: "param-row param-header" }, h("span"), ...["col.once", "col.recurring", "col.required"].map((key) => h("span", { text: t(key) })), h("span"))
+      h("div", { class: scope.event ? "param-row param-row-event param-header" : "param-row param-header" }, h("span"), ...(scope.event ? ["col.required"] : ["col.once", "col.recurring", "col.required"]).map((key) => h("span", { text: t(key) })), h("span"))
     );
     for (const p of params) grid.append(paramRow(scope, p));
 
-    const removed = DEFAULT_PARAMS.filter((d) => !hasParam(params, d.id));
+    const removed = (scope.event ? DEFAULT_EVENT_PARAMS : DEFAULT_PARAMS).filter((d) => !hasParam(params, d.id));
 
     // Los parámetros propios que ya existen en otras listas (o en los de por defecto) se ofrecen con un "+".
     const suggestions = [];
     const seen = new Set(params.map((p) => p.id));
-    for (const source of [...ownLists().map((l) => l.params), state.params]) {
+    const sources = scope.event ? state.lists.filter((l) => l.kind === "schedule" && l !== scope.list).map((l) => l.params) : [...ownLists().map((l) => l.params), state.params];
+    for (const source of sources) {
       for (const p of source) {
         if (BUILTIN[p.id] || seen.has(p.id)) continue;
         seen.add(p.id);
@@ -2126,7 +3009,7 @@
     return h(
       "section",
       { class: "settings-section" },
-      h("p", { class: "settings-hint", text: t(scope.list ? "list.params.hint" : "settings.params.hint") }),
+      h("p", { class: "settings-hint", text: t(scope.event ? "event.params.hint" : scope.list ? "list.params.hint" : "settings.params.hint") }),
       refPicker,
       grid,
       removed.length
@@ -2213,7 +3096,7 @@
             "button",
             { class: "list-open", type: "button", "aria-label": `${t("list.edit")}: ${listName(list)}`, onclick: () => openListDialog(list.id) },
             h("span", { class: "list-open-name", text: listName(list) }),
-            list.kind === "linked" ? h("small", { text: t("list.kind.linked.short") }) : null,
+            list.kind === "linked" || list.kind === "schedule" ? h("small", { text: t(`list.kind.${list.kind}.short`) }) : null,
             list.hidden ? h("small", { text: t("list.hidden") }) : null,
             icon("chevron", 16)
           )
@@ -2345,6 +3228,13 @@
         dateKey: "about.versions.v009.date",
         titleKey: "about.versions.v009.title",
         bodyKey: "about.versions.v009.body",
+        openByDefault: false
+      },
+      {
+        versionKey: "about.versions.v010.label",
+        dateKey: "about.versions.v010.date",
+        titleKey: "about.versions.v010.title",
+        bodyKey: "about.versions.v010.body",
         openByDefault: false
       }
     ];
@@ -2647,6 +3537,8 @@
     state.lists = state.lists.filter((l) => l.id !== id);
     state.lists.forEach((l) => (l.links = l.links.filter((k) => k.listId !== id))); // las dependientes dejan de enlazarla
     state.tasks = state.tasks.filter((x) => x.listId !== id);
+    state.events = state.events.filter((x) => x.scheduleId !== id); // los períodos de un horario eliminado
+    if (placing && placing.scheduleId === id) placing = null;
     titleDrafts.delete(id);
     if (!visibleLists().length) state.lists[0].hidden = false;
     saveState();
@@ -3047,6 +3939,26 @@
     );
   }
 
+  // Días que se ven a la vez en un horario: automático (1 en pantallas pequeñas, 7 en grandes) o una cantidad fija.
+  function daysField(list) {
+    const options = [{ value: "0", label: t("sched.days.auto") }, ...[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: tn("sched.days", n, { count: n }) }))];
+    return h(
+      "div",
+      { class: "field-group" },
+      h("span", { class: "field-label", text: t("sched.days.label") }),
+      dropdown({
+        value: String(list.days || 0),
+        label: t("sched.days.label"),
+        options,
+        onChange: (value) => {
+          list.days = Number(value);
+          saveState();
+          renderGrid();
+        },
+      })
+    );
+  }
+
   function renderListDialog() {
     const list = state.lists.find((l) => l.id === editingListId);
     if (!list) return;
@@ -3076,6 +3988,9 @@
     });
 
     const linked = list.kind === "linked";
+    const schedule = list.kind === "schedule"; // sin orden ni resaltado: los períodos se colocan por su hora
+    listScope.event = schedule;
+    if (schedule && (listTab === "sort" || listTab === "highlight")) listTab = "params";
     if (!linked && listTab === "source") listTab = "params";
     if (linked && listTab === "params") listTab = "source"; // una dependiente no tiene parámetros propios
     const tabs = segmented({
@@ -3083,8 +3998,7 @@
       options: [
         linked ? { value: "source", label: t("list.tab.source") } : { value: "params", label: t("list.tab.params") },
         { value: "layout", label: t("list.tab.layout") },
-        { value: "sort", label: t("list.tab.sort") },
-        { value: "highlight", label: t("list.tab.highlight") },
+        ...(schedule ? [] : [{ value: "sort", label: t("list.tab.sort") }, { value: "highlight", label: t("list.tab.highlight") }]),
       ],
       value: listTab,
       onChange: (tab) => {
@@ -3107,12 +4021,13 @@
 
     $("list-body").replaceChildren(
       h("div", { class: "field-group" }, h("label", { class: "field-label", for: "list-name-input", text: t("list.name") }), nameInput),
+      schedule ? daysField(list) : null,
       h("div", { class: "list-tabs" }, tabs),
       section,
       h(
         "div",
         { class: "check-group stacked" },
-        h(
+        schedule ? null : h(
           "label",
           { class: "check-row" },
           h("input", {
@@ -3141,6 +4056,15 @@
           t("list.hide")
         )
       ),
+      schedule ? null : h("button", {
+        class: "text-btn",
+        type: "button",
+        text: t("sched.add"),
+        onclick: () => {
+          listDialog.close();
+          openSchedulePicker({ listId: list.id }); // luego se pulsa el período donde va
+        },
+      }),
       h("button", {
         class: "text-btn danger",
         type: "button",
@@ -3175,7 +4099,9 @@
   Flucti.bindDialog(listDialog);
   Flucti.bindDialog(taskDialog);
   Flucti.bindDialog(newDialog);
+  Flucti.bindDialog(pickDialog);
   $("new-close").addEventListener("click", () => newDialog.close());
+  $("pick-close").addEventListener("click", () => pickDialog.close());
 
   $("menu-btn").addEventListener("click", () => {
     settingsView = null;
@@ -3210,16 +4136,24 @@
     const id = draft.editingTaskId;
     clearTimeout(deleteTaskTimer);
     deleteTaskArmed = false;
-    state.tasks = state.tasks.filter((x) => x.id !== id);
+    if (draft.scheduleId) state.events = state.events.filter((x) => x.id !== id);
+    else state.tasks = state.tasks.filter((x) => x.id !== id);
     saveState();
     closeTaskDialog(); // sin borrador: al cerrarse no se guarda nada
     renderGrid();
   });
 
+  // Añadir la tarea a un horario: primero se guarda (si falta algo, la ventana sigue abierta) y luego se elige el horario.
+  $("task-sched-btn").addEventListener("click", () => {
+    if (!draft || draft.scheduleId) return;
+    lastSavedTaskId = null;
+    attemptCloseTask(true);
+    if (lastSavedTaskId) openSchedulePicker({ taskId: lastSavedTaskId });
+  });
   $("task-close").addEventListener("click", () => attemptCloseTask(false));
   $("task-save-btn").addEventListener("click", () => attemptCloseTask(true));
   taskDialog.addEventListener("close", () => {
-    const typed = draft && !draft.editingTaskId ? draftRefText() : "";
+    const typed = draft && !draft.editingTaskId && !draft.scheduleId ? draftRefText() : "";
     if (typed) {
       titleDrafts.set(draft.listId, typed);
       draft = null;
@@ -3260,7 +4194,7 @@
       rebalance();
     });
   });
-  wide.addEventListener("change", rebalance);
+  wide.addEventListener("change", () => (state.lists.some((l) => l.kind === "schedule" && !l.days) ? renderGrid() : rebalance())); // los horarios en automático cambian de días
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(rebalance);
 
   // Ctrl+Z deshace el último cambio y Ctrl+Mayús+Z (o Ctrl+Y) lo rehace. En un campo de texto manda el propio campo

@@ -97,7 +97,21 @@
     </div>
   </dialog>
 
-  <!-- Parámetros de una tarea: cerrar la ventana la guarda (sin título se descarta) -->
+  <!-- Añadir una tarea a un horario: elegir el horario o crear uno -->
+  <dialog class="modal modal-wide" id="pick-dialog" aria-labelledby="pick-dialog-title">
+    <div class="modal-body">
+      <header class="modal-head">
+        <h2 class="modal-title" id="pick-dialog-title" data-i18n="sched.add">Añadir a un horario</h2>
+        <button class="icon-btn" id="pick-close" type="button" aria-label="Cerrar" data-i18n-aria-label="dialog.close">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div class="settings-menu" id="pick-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Parámetros de una tarea o de un período de horario: cerrar la ventana lo guarda (sin título se descarta) -->
   <dialog class="modal modal-wide" id="task-dialog" aria-labelledby="task-dialog-title">
     <div class="modal-body">
       <header class="modal-head">
@@ -112,6 +126,7 @@
       <div class="task-fields" id="task-fields"></div>
       <p class="form-error" id="task-error" role="alert"></p>
       <button class="primary-btn" id="task-save-btn" type="button" data-i18n="task.saveButton">Guardar</button>
+      <button class="text-btn" id="task-sched-btn" type="button" hidden aria-haspopup="dialog" data-i18n="sched.add">Añadir a un horario</button>
       <button class="text-btn danger" id="task-delete-btn" type="button" hidden>Eliminar tarea</button>
     </div>
   </dialog>

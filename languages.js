@@ -755,6 +755,75 @@ const TRANSLATIONS = {
     de: "Zwei Schaltflächen wurden zur Konfiguration hinzugefügt, mit denen Sie Ihre Flucti-Daten importieren und exportieren können. Dies ist nützlich für das Erstellen von Sicherungskopien oder das Migrieren Ihrer Daten auf ein anderes Gerät oder Browser."
   },
 
+  "about.versions.v010.label": {
+    es: "v.0.3.0-beta",
+    ca: "v.0.3.0-beta",
+    en: "v.0.3.0-beta",
+    de: "v.0.3.0-beta"
+  },
+  "about.versions.v010.date": {
+    es: "12/12/2026",
+    ca: "12/12/2026",
+    en: "12/12/2026",
+    de: "12/12/2026"
+  },
+  "about.versions.v010.title": {
+    es: "Horarios",
+    ca: "Horaris",
+    en: "Schedules",
+    de: "Zeitpläne"
+  },
+  "about.versions.v010.body": {
+    es: "Nuevo bloque «Horario»: un calendario por días y horas, parecido al de Google Calendar, donde creas períodos con inicio y final (o de todo el día), título, color y los parámetros que quieras. Ves 1 día en pantallas pequeñas y 7 en grandes, o la cantidad fija que elijas. Cada tarea tiene ahora un botón para añadirla a un horario, y al completarla desde allí también se completa en su lista.",
+    ca: "Nou bloc «Horari»: un calendari per dies i hores, semblant al de Google Calendar, on crees períodes amb inici i final (o de tot el dia), títol, color i els paràmetres que vulguis. Veus 1 dia en pantalles petites i 7 en grans, o la quantitat fixa que triïs. Cada tasca té ara un botó per afegir-la a un horari, i en completar-la des d'allà també es completa a la seva llista.",
+    en: "New “Schedule” block: a calendar by days and hours, similar to Google Calendar, where you create periods with a start and end (or all day), a title, a colour and any parameters you want. You see 1 day on small screens and 7 on large ones, or a fixed number of your choice. Every task now has a button to add it to a schedule, and completing it from there also completes it in its list.",
+    de: "Neuer Block „Zeitplan“: ein Kalender nach Tagen und Stunden, ähnlich wie Google Kalender, in dem du Zeiträume mit Beginn und Ende (oder ganztägig), Titel, Farbe und beliebigen Parametern anlegst. Auf kleinen Bildschirmen siehst du 1 Tag, auf großen 7 oder eine feste Anzahl nach Wahl. Jede Aufgabe hat jetzt eine Schaltfläche, um sie einem Zeitplan hinzuzufügen; wird sie dort erledigt, ist sie auch in ihrer Liste erledigt."
+  },
+
+  "list.kind.schedule": { es: "Horario", ca: "Horari", en: "Schedule", de: "Zeitplan" },
+  "list.kind.schedule.hint": { es: "Un calendario por días y horas donde colocar períodos y tareas.", ca: "Un calendari per dies i hores on col·locar períodes i tasques.", en: "A calendar by days and hours where you place periods and tasks.", de: "Ein Kalender nach Tagen und Stunden für Zeiträume und Aufgaben." },
+  "list.kind.schedule.short": { es: "horario", ca: "horari", en: "schedule", de: "Zeitplan" },
+  "sched.new.placeholder": { es: "Nuevo horario", ca: "Nou horari", en: "New schedule", de: "Neuer Zeitplan" },
+  "sched.default": { es: "Horario", ca: "Horari", en: "Schedule", de: "Zeitplan" },
+  "sched.new": { es: "Nuevo horario", ca: "Nou horari", en: "New schedule", de: "Neuer Zeitplan" },
+  "sched.add": { es: "Añadir a un horario", ca: "Afegeix a un horari", en: "Add to a schedule", de: "Zu einem Zeitplan hinzufügen" },
+  "sched.placing": { es: "Toca un período para añadir «{name}»", ca: "Toca un període per afegir-hi «{name}»", en: "Tap a period to add “{name}”", de: "Tippe auf einen Zeitraum, um „{name}“ hinzuzufügen" },
+  "sched.prev": { es: "Anterior", ca: "Anterior", en: "Previous", de: "Zurück" },
+  "sched.next": { es: "Siguiente", ca: "Següent", en: "Next", de: "Weiter" },
+  "sched.newEvent": { es: "Nuevo período", ca: "Nou període", en: "New period", de: "Neuer Zeitraum" },
+  "sched.days.label": { es: "Días que se ven", ca: "Dies que es veuen", en: "Days shown", de: "Angezeigte Tage" },
+  "sched.days.auto": { es: "Automático (1 en pantallas pequeñas, 7 en grandes)", ca: "Automàtic (1 en pantalles petites, 7 en grans)", en: "Automatic (1 on small screens, 7 on large ones)", de: "Automatisch (1 auf kleinen, 7 auf großen Bildschirmen)" },
+  "sched.days.one": { es: "1 día", ca: "1 dia", en: "1 day", de: "1 Tag" },
+  "sched.days.other": { es: "{count} días", ca: "{count} dies", en: "{count} days", de: "{count} Tage" },
+  "param.period": { es: "Período", ca: "Període", en: "Period", de: "Zeitraum" },
+  "param.color": { es: "Color", ca: "Color", en: "Color", de: "Farbe" },
+  "type.period": { es: "Inicio y final", ca: "Inici i final", en: "Start and end", de: "Beginn und Ende" },
+  "type.color": { es: "Color", ca: "Color", en: "Color", de: "Farbe" },
+  "event.dialog.new": { es: "Nuevo período", ca: "Nou període", en: "New period", de: "Neuer Zeitraum" },
+  "event.dialog.edit": { es: "Editar período", ca: "Edita el període", en: "Edit period", de: "Zeitraum bearbeiten" },
+  "event.start": { es: "Inicio", ca: "Inici", en: "Start", de: "Beginn" },
+  "event.end": { es: "Final", ca: "Final", en: "End", de: "Ende" },
+  "event.time": { es: "Hora", ca: "Hora", en: "Time", de: "Uhrzeit" },
+  "event.allDay": { es: "Todo el día", ca: "Tot el dia", en: "All day", de: "Ganztägig" },
+  "event.delete": { es: "Eliminar período", ca: "Elimina el període", en: "Delete period", de: "Zeitraum löschen" },
+  "event.tasks": { es: "Tareas del período", ca: "Tasques del període", en: "Tasks in this period", de: "Aufgaben in diesem Zeitraum" },
+  "event.tasks.empty": { es: "Aún no hay tareas. Se añaden con el botón de horario de cada tarea.", ca: "Encara no hi ha tasques. S'afegeixen amb el botó d'horari de cada tasca.", en: "No tasks yet. Add them with the schedule button on each task.", de: "Noch keine Aufgaben. Füge sie über die Zeitplan-Schaltfläche jeder Aufgabe hinzu." },
+  "event.untask": { es: "Quitar del período", ca: "Treu del període", en: "Remove from period", de: "Aus dem Zeitraum entfernen" },
+  "event.error.order": { es: "El final no puede ser anterior al inicio.", ca: "El final no pot ser anterior a l'inici.", en: "The end can't be before the start.", de: "Das Ende darf nicht vor dem Beginn liegen." },
+  "event.params.hint": { es: "Los períodos de este horario llevan estos parámetros. El período (inicio y final) no se puede quitar.", ca: "Els períodes d'aquest horari duen aquests paràmetres. El període (inici i final) no es pot treure.", en: "The periods in this schedule have these parameters. The period (start and end) can't be removed.", de: "Die Zeiträume dieses Zeitplans haben diese Parameter. Der Zeitraum (Beginn und Ende) kann nicht entfernt werden." },
+
+  "cal.prevYear": { es: "Año anterior", ca: "Any anterior", en: "Previous year", de: "Vorheriges Jahr" },
+  "cal.nextYear": { es: "Año siguiente", ca: "Any següent", en: "Next year", de: "Nächstes Jahr" },
+  "sched.goto": { es: "Ir a una fecha", ca: "Ves a una data", en: "Go to a date", de: "Zu einem Datum springen" },
+  "sched.resize": { es: "Cambiar la altura del horario", ca: "Canvia l'alçada de l'horari", en: "Change the schedule height", de: "Höhe des Zeitplans ändern" },
+  "event.repeat": { es: "Repetir", ca: "Repeteix", en: "Repeat", de: "Wiederholen" },
+  "event.lists": { es: "Listas del período", ca: "Llistes del període", en: "Lists in this period", de: "Listen in diesem Zeitraum" },
+  "event.lists.hint": { es: "Las tareas de estas listas aparecen solas en el período, en el mismo orden que en su lista.", ca: "Les tasques d'aquestes llistes apareixen soles al període, en el mateix ordre que a la seva llista.", en: "Tasks from these lists appear in the period automatically, in the same order as in their list.", de: "Aufgaben dieser Listen erscheinen automatisch im Zeitraum, in derselben Reihenfolge wie in ihrer Liste." },
+  "event.sort": { es: "Orden de las tareas", ca: "Ordre de les tasques", en: "Task order", de: "Reihenfolge der Aufgaben" },
+  "event.sort.asc": { es: "Alfabético (A → Z)", ca: "Alfabètic (A → Z)", en: "Alphabetical (A → Z)", de: "Alphabetisch (A → Z)" },
+  "event.sort.desc": { es: "Alfabético inverso (Z → A)", ca: "Alfabètic invers (Z → A)", en: "Reverse alphabetical (Z → A)", de: "Umgekehrt alphabetisch (Z → A)" },
+  "event.empty": { es: "Este período aún no tiene tareas.", ca: "Aquest període encara no té tasques.", en: "This period has no tasks yet.", de: "Dieser Zeitraum hat noch keine Aufgaben." },
+
 "about.me.title": {
     es: "¿Quién soy?",
     ca: "Qui soc?",

@@ -39,6 +39,8 @@ const UI = (() => {
     chevron: '<path d="M9 6l6 6-6 6"/>',
     chevronLeft: '<path d="M15 6l-6 6 6 6"/>',
     chevronDown: '<path d="M6 9l6 6 6-6"/>',
+    chevronsLeft: '<path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/>',
+    chevronsRight: '<path d="M13 6l6 6-6 6M5 6l6 6-6 6"/>',
     calendar: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
     clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
     repeat: '<path d="M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/>',
@@ -255,9 +257,10 @@ const UI = (() => {
   /* ------------------------------------------------------------------------
      Selector de día: datePicker({ value: "AAAA-MM-DD" o "", onChange, label, placeholder })
      ------------------------------------------------------------------------ */
-  function datePicker({ value, onChange, label, placeholder }) {
+  // viewAt: mes con el que se abre si no hay día elegido. yearNav: añade flechas para saltar de año en año.
+  function datePicker({ value, onChange, label, placeholder, viewAt, yearNav }) {
     let current = value || "";
-    let view = (current || todayString()).slice(0, 7) + "-01"; // primer día del mes que se ve
+    let view = (current || viewAt || todayString()).slice(0, 7) + "-01"; // primer día del mes que se ve
     const root = h("div", { class: "picker" });
     const text = h("span", { class: "picker-text" });
     const button = h("button", { type: "button", class: "field picker-button", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-label": label }, icon("calendar", 16), text);
@@ -313,9 +316,11 @@ const UI = (() => {
         h(
           "div",
           { class: "cal-head" },
+          yearNav ? h("button", { type: "button", class: "icon-btn small", "aria-label": I18n.t("cal.prevYear"), onclick: () => shift(-12) }, icon("chevronsLeft", 16)) : null,
           h("button", { type: "button", class: "icon-btn small", "aria-label": I18n.t("cal.prev"), onclick: () => shift(-1) }, icon("chevronLeft", 16)),
           h("strong", { class: "cal-title", text: new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(first) }),
-          h("button", { type: "button", class: "icon-btn small", "aria-label": I18n.t("cal.next"), onclick: () => shift(1) }, icon("chevron", 16))
+          h("button", { type: "button", class: "icon-btn small", "aria-label": I18n.t("cal.next"), onclick: () => shift(1) }, icon("chevron", 16)),
+          yearNav ? h("button", { type: "button", class: "icon-btn small", "aria-label": I18n.t("cal.nextYear"), onclick: () => shift(12) }, icon("chevronsRight", 16)) : null
         ),
         h("div", { class: "cal-weekdays" }, dates.WEEK_ORDER.map((d) => h("span", { text: weekdayName(d, "narrow") }))),
         h("div", { class: "cal-grid" }, cells),
@@ -334,7 +339,7 @@ const UI = (() => {
 
     root.append(button, panel);
     const pop = makePopover(root, button, panel, () => {
-      view = (current || todayString()).slice(0, 7) + "-01";
+      view = (current || viewAt || todayString()).slice(0, 7) + "-01";
       renderPanel();
     });
     paintButton();

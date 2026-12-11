@@ -2208,3 +2208,337 @@ body.ready .list-full {
 .data-confirm p {
   margin: 0;
 }
+
+
+/* 22. Horarios: períodos por días y horas -------------------------------- */
+.sched-card {
+  --hour: 3.25rem; /* alto de una hora */
+  --axis: 2.75rem; /* ancho de la columna de horas */
+}
+
+.list-card-full.sched-card {
+  --hour: 4.5rem;
+}
+
+.sched-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.sched-range {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4rem;
+  font: inherit;
+  font-size: var(--text-s);
+  font-weight: 500;
+  text-align: center;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease);
+}
+
+.sched-range:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+/* Aviso al elegir el período donde va una tarea */
+.sched-placing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0.2rem 0.3rem 0.2rem 0.8rem;
+  font-size: var(--text-s);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: var(--radius-m);
+}
+
+/* En la hoja de tareas el horario se desplaza por dentro; a pantalla completa, con la página. */
+.sched-scroll {
+  height: var(--h, 26rem); /* el alto lo cambia el usuario arrastrando la arista inferior */
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.list-card-full .sched-scroll {
+  height: auto;
+  overflow: visible;
+}
+
+.sched-head,
+.sched-body {
+  display: grid;
+  grid-template-columns: var(--axis) repeat(var(--days), minmax(0, 1fr));
+}
+
+.sched-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface);
+}
+
+.list-card-full .sched-head {
+  top: 3.75rem; /* justo debajo de la cabecera de la lista */
+}
+
+.sched-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.35rem 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+  border-left: 1px solid var(--line);
+}
+
+.sched-num {
+  font-size: var(--text-m);
+  color: var(--ink);
+}
+
+.sched-day.is-today .sched-wd,
+.sched-day.is-today .sched-num {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.sched-allday-label,
+.sched-allday {
+  border-bottom: 1px solid var(--line);
+}
+
+.sched-allday {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 1.6rem;
+  padding: 2px;
+  border-left: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.sched-hours {
+  display: grid;
+  grid-template-rows: repeat(24, var(--hour));
+}
+
+.sched-hours span {
+  padding-right: 0.4rem;
+  font-size: 0.68rem;
+  line-height: 1;
+  text-align: right;
+  color: var(--muted);
+  transform: translateY(-0.35em);
+}
+
+.sched-col {
+  position: relative;
+  height: calc(24 * var(--hour));
+  border-left: 1px solid var(--line);
+  background-image: repeating-linear-gradient(to bottom, var(--line) 0, var(--line) 1px, transparent 1px, transparent var(--hour));
+  cursor: pointer;
+}
+
+.sched-col.is-today {
+  background-color: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+/* Período: fondo suave y contorno del color elegido (el texto nunca cambia de color). */
+.sched-event {
+  --ev: var(--accent);
+  min-width: 0;
+  padding: 0.2rem 0.4rem;
+  overflow: hidden auto;
+  font-size: 0.78rem;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ev) 18%, var(--surface));
+  border: 1px solid var(--ev);
+  border-radius: var(--radius-m);
+  scrollbar-width: none;
+  cursor: pointer;
+}
+
+.sched-event::-webkit-scrollbar {
+  display: none;
+}
+
+.sched-col .sched-event {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--s) / 60 * var(--hour));
+  left: calc(var(--lane) * 100% / var(--lanes));
+  width: calc(100% / var(--lanes) - 2px);
+  height: calc((var(--e) - var(--s)) / 60 * var(--hour) - 2px);
+  min-height: 1.4rem;
+}
+
+.sched-event .task-name {
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.sched-event .task-meta {
+  margin-top: 0;
+  font-size: 0.7rem;
+}
+
+.sched-event .task-desc {
+  font-size: 0.72rem;
+}
+
+.ev-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-task {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.74rem;
+}
+
+.ev-task .check {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 0.35rem;
+}
+
+.ev-task-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ev-task.is-completed .ev-task-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* Ventana del período: parámetros y tareas que lleva */
+.period-control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.attached-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.param-row-event {
+  grid-template-columns: minmax(0, 1fr) 3.4rem 2rem;
+}
+
+/* Línea de la hora actual */
+.sched-now {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--s) / 60 * var(--hour));
+  right: 0;
+  left: 0;
+  height: 0;
+  border-top: 2px solid var(--accent);
+  pointer-events: none;
+}
+
+.sched-now::before {
+  position: absolute;
+  top: -5px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  content: "";
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+/* Arista inferior del horario: se arrastra para cambiar su altura */
+.sched-resize {
+  display: grid;
+  place-items: center;
+  height: 1.1rem;
+  margin-bottom: 0.25rem;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.sched-resize::after {
+  width: 2.5rem;
+  height: 4px;
+  content: "";
+  background: color-mix(in srgb, var(--ink) 25%, transparent);
+  border-radius: 999px;
+  transition: background-color 0.2s var(--ease);
+}
+
+.sched-resize:hover::after,
+.sched-resize:focus-visible::after {
+  background: var(--accent);
+}
+
+body.is-resizing {
+  cursor: ns-resize;
+  user-select: none;
+}
+
+/* Fechas del horario: el botón del calendario hace de título */
+.sched-goto {
+  flex: 1;
+  min-width: 0;
+}
+
+.sched-goto .picker-button {
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0.3rem 0.4rem;
+  font-size: var(--text-s);
+  font-weight: 500;
+  background: transparent;
+  border-color: transparent;
+}
+
+.sched-goto .picker-button:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.sched-goto .picker-text {
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sched-goto .popover {
+  left: 50%;
+  margin-left: -8.5rem;
+}
+
+/* Período a pantalla completa */
+.period-meta {
+  margin: 0 0 var(--space-s);
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
+.period-group + .period-group {
+  margin-top: var(--space-s);
+}

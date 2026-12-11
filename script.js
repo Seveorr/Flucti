@@ -808,6 +808,9 @@
     "wheel",
     (event) => {
       if (event.ctrlKey || isLocked()) return;
+      // dentro de un horario, la rueda lo desplaza a él mientras pueda hacerlo (no la hoja ni la vuelta a la hora)
+      const inner = event.target.closest && event.target.closest(".sched-scroll");
+      if (inner && (event.deltaY < 0 ? inner.scrollTop > 0 : inner.scrollTop + inner.clientHeight < inner.scrollHeight - 1)) return;
       const now = performance.now();
       if (now - lastWheelTime > 200) {
         gestureStart = now;
@@ -840,6 +843,8 @@
       if (isLocked()) return;
       touchY = event.touches[0].clientY;
       touchAtTop = view === "tasks" && atTop();
+      const inner = event.target.closest && event.target.closest(".sched-scroll");
+      if (inner && inner.scrollTop > 0) touchAtTop = false; // el dedo desplaza un horario, no la hoja
     },
     { passive: true }
   );
