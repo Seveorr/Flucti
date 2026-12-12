@@ -2542,3 +2542,24 @@ body.is-resizing {
 .period-group + .period-group {
   margin-top: var(--space-s);
 }
+
+/* Confirmar una eliminación */
+.modal-confirm .modal-title {
+  padding-top: var(--space-m);
+}
+
+.modal-confirm .modal-sub {
+  margin: 0.4rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.confirm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: var(--space-s);
+}
+
+.confirm-actions .text-btn {
+  width: 100%;
+}

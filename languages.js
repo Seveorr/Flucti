@@ -754,7 +754,6 @@ const TRANSLATIONS = {
     en: "Two buttons have been added to the settings, allowing you to import and export your Flucti data. This is useful for creating backups or migrating your data to another device or browser.",
     de: "Zwei Schaltflächen wurden zur Konfiguration hinzugefügt, mit denen Sie Ihre Flucti-Daten importieren und exportieren können. Dies ist nützlich für das Erstellen von Sicherungskopien oder das Migrieren Ihrer Daten auf ein anderes Gerät oder Browser."
   },
-
   "about.versions.v010.label": {
     es: "v.0.3.0-beta",
     ca: "v.0.3.0-beta",
@@ -778,6 +777,30 @@ const TRANSLATIONS = {
     ca: "Nou bloc «Horari»: un calendari per dies i hores, semblant al de Google Calendar, on crees períodes amb inici i final (o de tot el dia), títol, color i els paràmetres que vulguis. Veus 1 dia en pantalles petites i 7 en grans, o la quantitat fixa que triïs. Cada tasca té ara un botó per afegir-la a un horari, i en completar-la des d'allà també es completa a la seva llista.",
     en: "New “Schedule” block: a calendar by days and hours, similar to Google Calendar, where you create periods with a start and end (or all day), a title, a colour and any parameters you want. You see 1 day on small screens and 7 on large ones, or a fixed number of your choice. Every task now has a button to add it to a schedule, and completing it from there also completes it in its list.",
     de: "Neuer Block „Zeitplan“: ein Kalender nach Tagen und Stunden, ähnlich wie Google Kalender, in dem du Zeiträume mit Beginn und Ende (oder ganztägig), Titel, Farbe und beliebigen Parametern anlegst. Auf kleinen Bildschirmen siehst du 1 Tag, auf großen 7 oder eine feste Anzahl nach Wahl. Jede Aufgabe hat jetzt eine Schaltfläche, um sie einem Zeitplan hinzuzufügen; wird sie dort erledigt, ist sie auch in ihrer Liste erledigt."
+  },
+  "about.versions.v011.label": {
+    es: "v.0.3.1-beta",
+    ca: "v.0.3.1-beta",
+    en: "v.0.3.1-beta",
+    de: "v.0.3.1-beta"
+  },
+  "about.versions.v011.date": {
+    es: "12/12/2026",
+    ca: "12/12/2026",
+    en: "12/12/2026",
+    de: "12/12/2026"
+  },
+  "about.versions.v011.title": {
+    es: "Confirmar al eliminar",
+    ca: "Confirmar a l'eliminar",
+    en: "Confirm before deleting",
+    de: "Bestätigung vor dem Löschen"
+  },
+  "about.versions.v011.body": {
+    es: "Al eliminar una tarea o un período aparece una ventana en el centro de la pantalla para confirmar. En un período recurrente puedes elegir si eliminar solo el de ese día, ese día y los siguientes, o todos.",
+    ca: "En eliminar una tasca o un període apareix una finestra al mig de la pantalla per confirmar. En un període recurrent pots triar si eliminar només el d'aquell dia, aquell dia i els següents, o tots.",
+    en: "When deleting a task or a period, a window appears in the center of the screen to confirm. In a recurring period, you can choose whether to delete only that day, that day and the following days, or all.",
+    de: "Beim Löschen einer Aufgabe oder eines Zeitraums erscheint ein Fenster in der Mitte des Bildschirms zur Bestätigung. Bei einem wiederkehrenden Zeitraum kannst du wählen, ob nur dieser Tag, dieser Tag und die folgenden Tage oder alle gelöscht werden sollen."
   },
 
   "list.kind.schedule": { es: "Horario", ca: "Horari", en: "Schedule", de: "Zeitplan" },
@@ -823,8 +846,16 @@ const TRANSLATIONS = {
   "event.sort.asc": { es: "Alfabético (A → Z)", ca: "Alfabètic (A → Z)", en: "Alphabetical (A → Z)", de: "Alphabetisch (A → Z)" },
   "event.sort.desc": { es: "Alfabético inverso (Z → A)", ca: "Alfabètic invers (Z → A)", en: "Reverse alphabetical (Z → A)", de: "Umgekehrt alphabetisch (Z → A)" },
   "event.empty": { es: "Este período aún no tiene tareas.", ca: "Aquest període encara no té tasques.", en: "This period has no tasks yet.", de: "Dieser Zeitraum hat noch keine Aufgaben." },
-
-"about.me.title": {
+  "event.completed.show": { es: "Mostrar tareas completadas", ca: "Mostra les tasques completades", en: "Show completed tasks", de: "Erledigte Aufgaben anzeigen" },
+  "event.completed.hide": { es: "Ocultar tareas completadas", ca: "Amaga les tasques completades", en: "Hide completed tasks", de: "Erledigte Aufgaben ausblenden" },
+  "confirm.task": { es: "¿Eliminar esta tarea?", ca: "Vols eliminar aquesta tasca?", en: "Delete this task?", de: "Diese Aufgabe löschen?" },
+  "confirm.event": { es: "¿Eliminar este período?", ca: "Vols eliminar aquest període?", en: "Delete this period?", de: "Diesen Zeitraum löschen?" },
+  "confirm.event.recurring": { es: "Este período se repite. ¿Qué quieres eliminar?", ca: "Aquest període es repeteix. Què vols eliminar?", en: "This period repeats. What do you want to delete?", de: "Dieser Zeitraum wiederholt sich. Was möchtest du löschen?" },
+  "confirm.event.this": { es: "Solo el de este día", ca: "Només el d'aquest dia", en: "Only this day's", de: "Nur den dieses Tages" },
+  "confirm.event.following": { es: "Este día y los siguientes", ca: "Aquest dia i els següents", en: "This day and the following ones", de: "Diesen Tag und alle folgenden" },
+  "confirm.event.all": { es: "Todos", ca: "Tots", en: "All of them", de: "Alle" },
+  "sched.now": { es: "Ahora", ca: "Ara", en: "Now", de: "Jetzt" },
+  "about.me.title": {
     es: "¿Quién soy?",
     ca: "Qui soc?",
     en: "Who am I?",

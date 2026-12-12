@@ -304,15 +304,20 @@
     return periodValid(period) ? period : null;
   }
 
+  // "Este día y los siguientes" elimina una repetición y todas las que vienen después: queda un último día (until).
+  function untilOf(raw, anchor) {
+    return typeof raw.until === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.until) && raw.until >= anchor ? { until: raw.until } : {};
+  }
+
   // Repetición de un período (como la de las tareas recurrentes): la fecha de inicio del período es su ancla.
   function normalizeRecurrence(raw, anchor) {
     if (!raw || typeof raw !== "object") return null;
     if (raw.mode === "weekdays" && Array.isArray(raw.days)) {
       const days = [...new Set(raw.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
-      return days.length ? { mode: "weekdays", days, anchor } : null;
+      return days.length ? { mode: "weekdays", days, anchor, ...untilOf(raw, anchor) } : null;
     }
     if (raw.mode === "interval" && Number.isInteger(raw.every) && raw.every >= 1 && raw.every <= 999 && ["day", "week", "month", "year"].includes(raw.unit)) {
-      return { mode: "interval", every: raw.every, unit: raw.unit, anchor };
+      return { mode: "interval", every: raw.every, unit: raw.unit, anchor, ...untilOf(raw, anchor) };
     }
     return null;
   }
@@ -431,6 +436,8 @@
         taskIds: [...new Set(Array.isArray(x.taskIds) ? x.taskIds.filter((id) => taskIds.has(id)) : [])],
         listIds: [...new Set(Array.isArray(x.listIds) ? x.listIds.filter((id) => lists.some((l) => l.id === id && l.kind !== "schedule")) : [])],
         sort: x.sort === "desc" ? "desc" : "asc", // orden alfabético de las tareas sueltas del período
+        showCompleted: x.showCompleted === true, // mostrar o no las tareas completadas del período
+        exceptions: [...new Set(Array.isArray(x.exceptions) ? x.exceptions.filter((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) : [])], // días de una repetición eliminada
         createdAt,
       });
     }
@@ -1254,7 +1261,9 @@
   const schedScroll = new Map(); // desplazamiento vertical de cada horario (proporción), para no perderlo al redibujar
   let placing = null; // { scheduleId, taskId } o { scheduleId, listId }: se está eligiendo el período al que añadir una tarea o una lista
   let expandedEventId = null; // período abierto a pantalla completa
+  let expandedEventDate = null; // día de la repetición que se pulsó (para eliminar solo esa)
   let zoomTimer = 0;
+  let showNow = null; // horario que debe desplazarse hasta la línea de la hora actual al dibujarse
 
   const clock = (minutes) => `${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}`;
   const daysOf = (list) => list.days || (wide.matches ? 7 : 1); // automático: 1 día en pantallas pequeñas, 7 en grandes
@@ -1275,7 +1284,7 @@
 
   // ¿Empieza una repetición en este día? (la primera es la fecha del propio período)
   function occursOn(rec, date) {
-    if (date < rec.anchor) return false;
+    if (date < rec.anchor || (rec.until && date > rec.until)) return false;
     if (rec.mode === "weekdays") return rec.days.includes(parseDateString(date).getDay());
     const diff = diffDays(date, rec.anchor);
     if (rec.unit === "day") return diff % rec.every === 0;
@@ -1293,7 +1302,7 @@
     const span = diffDays(p.end.date, p.start.date);
     const out = [];
     for (let d = addDays(from, -span); d <= to; d = addDays(d, 1)) {
-      if (occursOn(ev.recurrence, d)) out.push({ start: { date: d, time: p.start.time }, end: { date: addDays(d, span), time: p.end.time }, allDay: p.allDay });
+      if (occursOn(ev.recurrence, d) && !ev.exceptions.includes(d)) out.push({ start: { date: d, time: p.start.time }, end: { date: addDays(d, span), time: p.end.time }, allDay: p.allDay });
     }
     return out;
   }
@@ -1354,11 +1363,11 @@
   };
   const targetName = (target) => (target.taskId ? nameOfTask(target.taskId) : target.listId ? listName(listById(target.listId)) : "");
 
-  // Las tareas de una lista, ordenadas como en su tarjeta.
-  function tasksIn(list) {
+  // Las tareas de una lista, ordenadas como en su tarjeta (showDone: con las completadas).
+  function tasksIn(list, showDone) {
     const items = list.kind === "linked" ? tasksOfLinked(list) : state.tasks.filter((x) => x.listId === list.id);
     const pending = sortTasks(items.filter((x) => !x.done), list.sort, list.params);
-    const completed = list.showCompleted ? items.filter((x) => x.done).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)) : [];
+    const completed = showDone ? items.filter((x) => x.done).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)) : [];
     return { pending, completed };
   }
 
@@ -1370,7 +1379,7 @@
     for (const id of ev.listIds) {
       const list = state.lists.find((l) => l.id === id && l.kind !== "schedule");
       if (!list) continue;
-      const { pending, completed } = tasksIn(list);
+      const { pending, completed } = tasksIn(list, ev.showCompleted);
       const tasks = [...pending, ...completed].filter((x) => !seen.has((x.real || x).id));
       tasks.forEach((x) => seen.add((x.real || x).id));
       groups.push({ list, tasks });
@@ -1379,13 +1388,13 @@
     const label = (x) => nameOf(x, listById(x.listId).params);
     const loose = ev.taskIds
       .map((id) => state.tasks.find((x) => x.id === id))
-      .filter((x) => x && !seen.has(x.id))
+      .filter((x) => x && !seen.has(x.id) && (ev.showCompleted || !x.done))
       .sort((a, b) => label(a).localeCompare(label(b), locale, { sensitivity: "base" }) * (ev.sort === "desc" ? -1 : 1));
     if (loose.length) groups.push({ list: null, tasks: loose });
     return groups;
   }
 
-  function pickEvent(ev) {
+  function pickEvent(ev, date) {
     if (placing && placing.scheduleId === ev.scheduleId) {
       if (placing.taskId && !ev.taskIds.includes(placing.taskId)) ev.taskIds.push(placing.taskId); // se añade la tarea (o la lista) a ese período
       if (placing.listId && !ev.listIds.includes(placing.listId)) ev.listIds.push(placing.listId);
@@ -1394,7 +1403,7 @@
       renderGrid();
       return;
     }
-    openEvent(ev.id);
+    openEvent(ev.id, date);
   }
 
   function pickSlot(list, date, minutes, allDay = false) {
@@ -1404,7 +1413,7 @@
   }
 
   // Tarea dentro de un período: se completa desde aquí y se completa en su lista.
-  function eventTask(task) {
+  function eventTask(task, ev) {
     const real = task.real || task;
     const name = nameOf(task, listById(task.listId).params);
     const row = h("li", { class: `ev-task${task.done ? " is-completed" : ""}`, onclick: (event) => event.stopPropagation() });
@@ -1416,7 +1425,7 @@
         "aria-label": t("task.complete", { name }),
         onchange: (event) => {
           if (task.done && !event.target.checked) restoreTask(real);
-          else if (!task.done && event.target.checked) completeTask(real, row, { showCompleted: true });
+          else if (!task.done && event.target.checked) completeTask(real, row, { showCompleted: ev.showCompleted });
         },
       }),
       h("span", { class: "ev-task-name", text: name })
@@ -1436,16 +1445,16 @@
         style: style || null,
         role: "button",
         tabindex: "0",
-        onclick: () => pickEvent(real),
+        onclick: () => pickEvent(real, ev.values.period.start.date),
         onkeydown: (event) => {
           if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
             event.preventDefault();
-            pickEvent(real);
+            pickEvent(real, ev.values.period.start.date);
           }
         },
       },
       entryBlocks(ev, list, infos),
-      tasks.length ? h("ul", { class: "ev-tasks" }, tasks.map(eventTask)) : null
+      tasks.length ? h("ul", { class: "ev-tasks" }, tasks.map((x) => eventTask(x, real))) : null
     );
   }
 
@@ -1538,7 +1547,19 @@
       { class: "sched-nav" },
       step("chevronsLeft", "cal.prev", addMonths(first, -1)),
       step("chevronLeft", "sched.prev", addDays(first, -n)),
-      h("div", { class: "sched-goto" }, datePicker({ value: "", placeholder: rangeLabel(days[0], days[n - 1]), label: t("sched.goto"), viewAt: first, yearNav: true, onChange: go })),
+      h("div", { class: "sched-goto" }, datePicker({
+        value: "",
+        placeholder: rangeLabel(days[0], days[n - 1]),
+        label: t("sched.goto"),
+        viewAt: first,
+        yearNav: true,
+        onChange: go,
+        onNow: () => {
+          showNow = list.id; // "Ahora": vuelve a hoy y baja hasta la línea de la hora actual
+          viewStart.delete(list.id);
+          renderGrid();
+        },
+      })),
       step("chevron", "sched.next", addDays(first, n)),
       step("chevronsRight", "cal.next", addMonths(first, 1)),
       h("button", { class: "icon-btn small", type: "button", "aria-haspopup": "dialog", "aria-label": t("sched.newEvent"), onclick: newPeriod }, icon("plus", 18))
@@ -1650,7 +1671,19 @@
         { class: "card-head" },
         h("button", { class: "icon-btn", type: "button", "aria-label": t("list.back"), onclick: closeEvent }, icon("chevronLeft", 22)),
         h("h2", { class: "card-title", text: name }),
-        h("button", { class: "icon-btn", type: "button", "aria-haspopup": "dialog", "aria-label": `${t("event.dialog.edit")}: ${name}`, onclick: () => openEventDialogForEdit(ev) }, icon("dots", 22))
+        h("button", {
+          class: "icon-btn",
+          type: "button",
+          "aria-pressed": String(ev.showCompleted),
+          "aria-label": t(ev.showCompleted ? "event.completed.hide" : "event.completed.show"),
+          title: t(ev.showCompleted ? "event.completed.hide" : "event.completed.show"),
+          onclick: () => {
+            ev.showCompleted = !ev.showCompleted;
+            saveState();
+            renderGrid();
+          },
+        }, icon(ev.showCompleted ? "eye" : "eyeOff", 22)),
+        h("button", { class: "icon-btn", type: "button", "aria-haspopup": "dialog", "aria-label": `${t("event.dialog.edit")}: ${name}`, onclick: () => openEventDialogForEdit(ev, expandedEventDate) }, icon("dots", 22))
       ),
       h("p", { class: "period-meta", text: meta.join(" · ") }),
       ...sections,
@@ -1658,8 +1691,9 @@
     );
   }
 
-  function openEvent(id) {
+  function openEvent(id, date) {
     expandedEventId = id;
+    expandedEventDate = date || null;
     fullView.hidden = false;
     fullView.scrollTop = 0;
     Flucti.openDialogs.add(fullView); // bloquea el desplazamiento de la página, como las ventanas
@@ -1686,6 +1720,15 @@
       if (!card || !el.scrollHeight) continue;
       const saved = schedScroll.get(card.dataset.list);
       el.scrollTop = (saved ?? Math.min(16, Math.max(0, Flucti.now().getHours() - 1)) / 24) * el.scrollHeight;
+      const line = showNow === card.dataset.list && el.querySelector(".sched-now");
+      if (line) {
+        // la línea de la hora actual, en el centro de lo que se ve (a pantalla completa se desplaza la página)
+        const inside = el.scrollHeight > el.clientHeight + 1;
+        const scroller = inside ? el : fullView;
+        const frame = inside ? el.getBoundingClientRect() : { top: 0, height: window.innerHeight };
+        scroller.scrollTop += line.getBoundingClientRect().top - frame.top - frame.height / 2;
+        showNow = null;
+      }
     }
   }
 
@@ -2401,13 +2444,11 @@
   }
 
   // Eliminar una tarea: el botón pide confirmación con una segunda pulsación (como eliminar una lista).
-  let deleteTaskArmed = false;
-  let deleteTaskTimer = 0;
 
   function paintDeleteTask() {
     const button = $("task-delete-btn");
     button.hidden = !(draft && draft.editingTaskId);
-    button.textContent = t(deleteTaskArmed ? "task.delete.confirm" : draft && draft.scheduleId ? "event.delete" : "task.delete");
+    button.textContent = t(draft && draft.scheduleId ? "event.delete" : "task.delete");
     $("task-sched-btn").hidden = !draft || Boolean(draft.scheduleId); // en las tareas: añadirla a un horario
   }
 
@@ -2437,7 +2478,6 @@
   }
 
   function openTaskDialog(list, showErrors = false) {
-    deleteTaskArmed = false;
     const title = cleanTitle(inputs.get(list.id) ? inputs.get(list.id).value : "");
     $("task-dialog-title").textContent = t("task.dialog.new");
     draft = {
@@ -2453,7 +2493,6 @@
   }
 
   function openTaskDialogForEdit(task) {
-    deleteTaskArmed = false;
     const list = state.lists.find((l) => l.id === task.listId);
 
     draft = {
@@ -2484,7 +2523,6 @@
   // Nuevo período en un horario: en el tramo pulsado (una hora de duración) o todo el día. Si viene de una tarea o de una lista,
   // la lleva dentro.
   function openEventDialog(list, { date, minutes, allDay }, target) {
-    deleteTaskArmed = false;
     const start = { date, time: allDay ? "" : clock(minutes) };
     const end = allDay ? { date, time: "" } : fromStamp(stamp(start) + 60);
     const from = target || {};
@@ -2498,6 +2536,8 @@
       taskIds: from.taskId ? [from.taskId] : [],
       listIds: from.listId ? [from.listId] : [],
       sort: "asc",
+      showCompleted: false,
+      exceptions: [],
     };
     $("task-dialog-title").textContent = t("event.dialog.new");
     $("task-dialog-list").textContent = listName(list);
@@ -2505,8 +2545,7 @@
     Flucti.openDialog($("task-dialog"));
   }
 
-  function openEventDialogForEdit(ev) {
-    deleteTaskArmed = false;
+  function openEventDialogForEdit(ev, date) {
     const list = state.lists.find((l) => l.id === ev.scheduleId);
     draft = {
       scheduleId: ev.scheduleId,
@@ -2516,9 +2555,13 @@
       repeats: Boolean(ev.recurrence),
       showErrors: false,
       editingTaskId: ev.id,
+      occurrence: date || ev.values.period.start.date, // la repetición desde la que se abrió
+      until: ev.recurrence && ev.recurrence.until,
+      exceptions: [...ev.exceptions],
       taskIds: [...ev.taskIds],
       listIds: [...ev.listIds],
       sort: ev.sort,
+      showCompleted: ev.showCompleted,
     };
     draft.values.title = ev.title;
     $("task-dialog-title").textContent = t("event.dialog.edit");
@@ -2536,6 +2579,7 @@
         ? { mode: "weekdays", days: [...rec.days].sort((a, b) => a - b), anchor: values.period.start.date }
         : { mode: "interval", every: Math.floor(rec.every), unit: rec.unit, anchor: values.period.start.date }
       : null;
+    if (recurrence && draft.until && draft.until >= recurrence.anchor) recurrence.until = draft.until; // lo ya eliminado se conserva
     const event = {
       id: index === -1 ? uid() : draft.editingTaskId,
       scheduleId: draft.scheduleId,
@@ -2546,6 +2590,8 @@
       taskIds: [...draft.taskIds],
       listIds: [...draft.listIds],
       sort: draft.sort,
+      showCompleted: draft.showCompleted,
+      exceptions: [...(draft.exceptions || [])],
       createdAt: index === -1 ? Date.now() : state.events[index].createdAt,
     };
     if (index === -1) state.events.push(event);
@@ -3236,7 +3282,14 @@
         titleKey: "about.versions.v010.title",
         bodyKey: "about.versions.v010.body",
         openByDefault: false
-      }
+      },
+      {
+        versionKey: "about.versions.v011.label",
+        dateKey: "about.versions.v011.date",
+        titleKey: "about.versions.v011.title",
+        bodyKey: "about.versions.v011.body",
+        openByDefault: true
+      },
     ];
 
     releases.forEach(({ versionKey, dateKey, titleKey, bodyKey, openByDefault }) => {
@@ -4121,26 +4174,61 @@
     if (settingsDialog.open) renderSettings();
   });
 
+  // Ventana de confirmación en el centro de la pantalla: una opción por cada forma de eliminar, y cancelar.
+  const confirmDialog = $("confirm-dialog");
+  function askConfirm(title, text, choices) {
+    $("confirm-title").textContent = title;
+    $("confirm-text").textContent = text;
+    $("confirm-text").hidden = !text;
+    $("confirm-actions").replaceChildren(
+      ...choices.map((choice) =>
+        h("button", {
+          class: "text-btn danger",
+          type: "button",
+          text: choice.label,
+          onclick: () => {
+            confirmDialog.close();
+            choice.run();
+          },
+        })
+      ),
+      h("button", { class: "text-btn", type: "button", text: t("param.cancel"), onclick: () => confirmDialog.close() })
+    );
+    Flucti.openDialog(confirmDialog);
+  }
+  Flucti.bindDialog(confirmDialog);
+  confirmDialog.addEventListener("cancel", () => confirmDialog.close()); // aquí Esc sí cancela
+
   $("task-delete-btn").addEventListener("click", () => {
     if (!draft || !draft.editingTaskId) return;
-    if (!deleteTaskArmed) {
-      deleteTaskArmed = true;
-      paintDeleteTask();
-      clearTimeout(deleteTaskTimer);
-      deleteTaskTimer = setTimeout(() => {
-        deleteTaskArmed = false;
-        if (draft) paintDeleteTask();
-      }, 4000);
+    const id = draft.editingTaskId;
+    const done = () => {
+      saveState();
+      closeTaskDialog(); // sin borrador: al cerrarse no se guarda nada
+      renderGrid();
+    };
+    if (!draft.scheduleId) {
+      askConfirm(t("confirm.task"), nameOfTask(id), [
+        { label: t("task.delete"), run: () => ((state.tasks = state.tasks.filter((x) => x.id !== id)), done()) },
+      ]);
       return;
     }
-    const id = draft.editingTaskId;
-    clearTimeout(deleteTaskTimer);
-    deleteTaskArmed = false;
-    if (draft.scheduleId) state.events = state.events.filter((x) => x.id !== id);
-    else state.tasks = state.tasks.filter((x) => x.id !== id);
-    saveState();
-    closeTaskDialog(); // sin borrador: al cerrarse no se guarda nada
-    renderGrid();
+    const ev = state.events.find((x) => x.id === id);
+    const all = { label: ev.recurrence ? t("confirm.event.all") : t("event.delete"), run: () => ((state.events = state.events.filter((x) => x.id !== id)), done()) };
+    if (!ev.recurrence) return askConfirm(t("confirm.event"), nameOf(ev, state.lists.find((l) => l.id === ev.scheduleId).params), [all]);
+    const date = draft.occurrence;
+    askConfirm(t("confirm.event.recurring"), nameOf(ev, state.lists.find((l) => l.id === ev.scheduleId).params), [
+      { label: t("confirm.event.this"), run: () => (ev.exceptions.includes(date) || ev.exceptions.push(date), done()) },
+      {
+        label: t("confirm.event.following"),
+        run: () => {
+          if (date <= ev.recurrence.anchor) state.events = state.events.filter((x) => x.id !== id); // era la primera: se van todas
+          else ev.recurrence.until = addDays(date, -1);
+          done();
+        },
+      },
+      all,
+    ]);
   });
 
   // Añadir la tarea a un horario: primero se guarda (si falta algo, la ventana sigue abierta) y luego se elige el horario.
