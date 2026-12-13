@@ -2391,7 +2391,7 @@ body.ready .list-full {
   font-size: 0.78rem;
   color: var(--ink);
   background: color-mix(in srgb, var(--ev) 18%, var(--surface));
-  border: 1px solid var(--ev);
+  box-shadow: inset 0 0 0 1px var(--ev); /* el contorno no suma tamaño: el período mide justo lo que dura */
   border-radius: var(--radius-m);
   scrollbar-width: none;
   cursor: pointer;
@@ -2407,8 +2407,16 @@ body.ready .list-full {
   top: calc(var(--s) / 60 * var(--hour));
   left: calc(var(--lane) * 100% / var(--lanes));
   width: calc(100% / var(--lanes) - 2px);
-  height: calc((var(--e) - var(--s)) / 60 * var(--hour) - 2px);
-  min-height: 1.4rem;
+  height: calc((var(--e) - var(--s)) / 60 * var(--hour)); /* acaba justo en la línea de su hora final */
+}
+
+/* Período demasiado bajo para que se lea su texto: sin texto ni margen interior */
+.sched-event.is-tiny {
+  padding: 0;
+}
+
+.sched-event.is-tiny > * {
+  display: none;
 }
 
 .sched-event .task-name {

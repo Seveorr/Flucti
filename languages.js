@@ -840,6 +840,30 @@ const TRANSLATIONS = {
     en: "Now you can pin blocks in the menu to prevent their automatic movement. Also, the options for sorting by source list and by date have been improved.",
     de: "Jetzt können Blöcke im Menü fixiert werden, um ihren automatischen Bewegung zu verhindern. Auch die Optionen zum Sortieren nach Quellliste und nach Datum wurden verbessert."
   },
+  "about.versions.v013.label": {
+    es: "v.0.3.3-beta",
+    ca: "v.0.3.3-beta",
+    en: "v.0.3.3-beta",
+    de: "v.0.3.3-beta"
+  },
+  "about.versions.v013.date": {
+    es: "13/12/2026",
+    ca: "13/12/2026",
+    en: "13/12/2026",
+    de: "13/12/2026"
+  },
+  "about.versions.v013.title": {
+    es: "Tamaño real de los periodos y poder añadir tareas a un único periodo",
+    ca: "Mida real dels períodes i poder afegir tasques a un únic període",
+    en: "Real size of periods and ability to add tasks to a single period",
+    de: "Reale Größe von Zeiträumen und Möglichkeit, Aufgaben zu einem einzelnen Zeitraum hinzuzufügen"
+  },
+  "about.versions.v013.body": {
+    es: "Ahora los periodos tienen el tamaño real y se pueden añadir tareas o listas a un único periodo recurrente",
+    ca: "Ara els períodes tenen la mida real i es poden afegir tasques o llistes a un únic període recurrent",
+    en: "Now periods have their real size and you can add tasks or lists to a single recurring period",
+    de: "Jetzt haben Zeiträume ihre reale Größe und Sie können Aufgaben oder Listen zu einem einzelnen wiederkehrenden Zeitraum hinzufügen"
+  },
 
   "list.kind.schedule": { es: "Horario", ca: "Horari", en: "Schedule", de: "Zeitplan" },
   "list.kind.schedule.hint": { es: "Un calendario por días y horas donde colocar períodos y tareas.", ca: "Un calendari per dies i hores on col·locar períodes i tasques.", en: "A calendar by days and hours where you place periods and tasks.", de: "Ein Kalender nach Tagen und Stunden für Zeiträume und Aufgaben." },
@@ -892,6 +916,9 @@ const TRANSLATIONS = {
   "confirm.event.this": { es: "Solo el de este día", ca: "Només el d'aquest dia", en: "Only this day's", de: "Nur den dieses Tages" },
   "confirm.event.following": { es: "Este día y los siguientes", ca: "Aquest dia i els següents", en: "This day and the following ones", de: "Diesen Tag und alle folgenden" },
   "confirm.event.all": { es: "Todos", ca: "Tots", en: "All of them", de: "Alle" },
+  "event.add.recurring": { es: "Este período se repite. ¿Dónde quieres añadirlo?", ca: "Aquest període es repeteix. On vols afegir-ho?", en: "This period repeats. Where do you want to add it?", de: "Dieser Zeitraum wiederholt sich. Wo möchtest du es hinzufügen?" },
+  "event.add.this": { es: "Solo al período de este día", ca: "Només al període d'aquest dia", en: "Only this day's period", de: "Nur zum Zeitraum dieses Tages" },
+  "event.add.all": { es: "A todos los períodos", ca: "A tots els períodes", en: "All periods", de: "Zu allen Zeiträumen" },
   "sched.now": { es: "Ahora", ca: "Ara", en: "Now", de: "Jetzt" },
   "about.me.title": {
     es: "¿Quién soy?",

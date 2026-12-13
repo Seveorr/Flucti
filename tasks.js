@@ -1419,13 +1419,38 @@
     return groups;
   }
 
+  // Una repetición suelta de un período recurrente: pasa a ser un período propio (con lo mismo que él) y esa fecha
+  // queda fuera de la serie, igual que al eliminar "solo el de este día".
+  function splitOccurrence(ev, date) {
+    const p = ev.values.period;
+    const span = diffDays(p.end.date, p.start.date);
+    const copy = clone(ev);
+    copy.id = uid();
+    copy.values.period = { ...p, start: { ...p.start, date }, end: { ...p.end, date: addDays(date, span) } };
+    copy.exceptions = [];
+    copy.createdAt = Date.now();
+    delete copy.recurrence;
+    if (!ev.exceptions.includes(date)) ev.exceptions.push(date);
+    state.events.push(copy);
+    return copy;
+  }
+
   function pickEvent(ev, date) {
     if (placing && placing.scheduleId === ev.scheduleId) {
-      if (placing.taskId && !ev.taskIds.includes(placing.taskId)) ev.taskIds.push(placing.taskId); // se añade la tarea (o la lista) a ese período
-      if (placing.listId && !ev.listIds.includes(placing.listId)) ev.listIds.push(placing.listId);
-      placing = null;
-      saveState();
-      renderGrid();
+      const target = placing;
+      const add = (to) => {
+        if (target.taskId && !to.taskIds.includes(target.taskId)) to.taskIds.push(target.taskId); // se añade la tarea (o la lista) a ese período
+        if (target.listId && !to.listIds.includes(target.listId)) to.listIds.push(target.listId);
+        placing = null;
+        saveState();
+        renderGrid();
+      };
+      if (!ev.recurrence) return add(ev);
+      // período que se repite: solo el de ese día o todos (si se cancela, se sigue pudiendo elegir otro período)
+      askConfirm(t("event.add.recurring"), targetName(target), [
+        { label: t("event.add.this"), neutral: true, run: () => add(splitOccurrence(ev, date)) },
+        { label: t("event.add.all"), neutral: true, run: () => add(ev) },
+      ]);
       return;
     }
     openEvent(ev.id, date);
@@ -1458,16 +1483,39 @@
     return row;
   }
 
+  // Un período en la columna de un día ocupa exactamente su tiempo. Si es tan bajo que no cabe ni una línea de texto,
+  // se quita el texto (queda su nombre en la etiqueta de accesibilidad y como ayuda al pasar el ratón).
+  function fitEvent(el) {
+    el.classList.remove("is-tiny");
+    el.removeAttribute("title");
+    el.removeAttribute("aria-label");
+    const first = el.firstElementChild;
+    if (!first) return;
+    const style = getComputedStyle(first);
+    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.3;
+    if (el.clientHeight >= first.offsetTop + line - 0.5) return;
+    el.classList.add("is-tiny");
+    const label = el.dataset.label;
+    if (label) {
+      el.title = label;
+      el.setAttribute("aria-label", label);
+    }
+  }
+  // Se vuelve a comprobar cuando cambia su tamaño (zoom de las horas, ancho de la pantalla, carriles).
+  const fitObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => entries.forEach((entry) => fitEvent(entry.target)));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => document.querySelectorAll(".sched-col .sched-event").forEach(fitEvent));
+
   function eventBlock(list, ev, seg, infos) {
     const real = ev.source || ev; // una repetición es el mismo período
     const tasks = eventGroups(real).flatMap((g) => g.tasks);
     const color = isColor(ev.values.color) ? ev.values.color : null;
     const style = [color ? `--ev:${color}` : null, seg ? `--s:${seg.from};--e:${seg.to};--lane:${seg.lane};--lanes:${seg.lanes}` : null].filter(Boolean).join(";");
-    return h(
+    const block = h(
       "div",
       {
         class: `sched-event${seg ? "" : " is-allday"}`,
         style: style || null,
+        dataset: seg ? { label: nameOf(ev, list.params) } : {},
         role: "button",
         tabindex: "0",
         onclick: () => pickEvent(real, ev.values.period.start.date),
@@ -1481,6 +1529,8 @@
       entryBlocks(ev, list, infos),
       tasks.length ? h("ul", { class: "ev-tasks" }, tasks.map((x) => eventTask(x, real))) : null
     );
+    if (seg && fitObserver) fitObserver.observe(block);
+    return block;
   }
 
   // Zoom: con Mayús + rueda cambia lo que ocupa una hora; la hora que está bajo el puntero se queda donde está.
@@ -3403,8 +3453,15 @@
         dateKey: "about.versions.v012.date",
         titleKey: "about.versions.v012.title",
         bodyKey: "about.versions.v012.body",
+        openByDefault: false
+      },
+      {
+        versionKey: "about.versions.v013.label",
+        dateKey: "about.versions.v013.date",
+        titleKey: "about.versions.v013.title",
+        bodyKey: "about.versions.v013.body",
         openByDefault: true
-      }
+      },
     ];
 
     releases.forEach(({ versionKey, dateKey, titleKey, bodyKey, openByDefault }) => {
@@ -4377,7 +4434,7 @@
     $("confirm-actions").replaceChildren(
       ...choices.map((choice) =>
         h("button", {
-          class: "text-btn danger",
+          class: choice.neutral ? "text-btn" : "text-btn danger",
           type: "button",
           text: choice.label,
           onclick: () => {
