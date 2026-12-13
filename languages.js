@@ -292,8 +292,20 @@ const TRANSLATIONS = {
   "hl.op.eq": { es: "Es igual a", ca: "És igual a", en: "Equals", de: "Ist gleich" },
   "hl.op.checked": { es: "Está marcado", ca: "Està marcat", en: "Is checked", de: "Ist angekreuzt" },
   "hl.op.unchecked": { es: "No está marcado", ca: "No està marcat", en: "Is not checked", de: "Ist nicht angekreuzt" },
+  "hl.date.before": { es: "La fecha es anterior a hoy", ca: "La data és anterior a avui", en: "Date is before today", de: "Datum liegt vor heute" },
+  "hl.date.beforeOrToday": { es: "La fecha es anterior o es hoy", ca: "La data és anterior o és avui", en: "Date is before today or today", de: "Datum liegt vor heute oder ist heute" },
+  "hl.date.today": { es: "La fecha es hoy", ca: "La data és avui", en: "Date is today", de: "Datum ist heute" },
+  "hl.date.afterOrToday": { es: "La fecha es posterior o es hoy", ca: "La data és posterior o és avui", en: "Date is today or after", de: "Datum ist heute oder später" },
+  "hl.date.after": { es: "La fecha es posterior a hoy", ca: "La data és posterior a avui", en: "Date is after today", de: "Datum liegt nach heute" },
+  "hl.date.daysAgo": { es: "La fecha es hace … días (1 = ayer)", ca: "La data és fa … dies (1 = ahir)", en: "Date is … days ago (1 = yesterday)", de: "Datum liegt … Tage zurück (1 = gestern)" },
+  "hl.date.inDays": { es: "La fecha es de aquí a … días (1 = mañana)", ca: "La data és d'aquí a … dies (1 = demà)", en: "Date is in … days (1 = tomorrow)", de: "Datum liegt in … Tagen (1 = morgen)" },
+  "hl.date.daysAgoOrMore": { es: "La fecha es hace … días y atrás", ca: "La data és fa … dies i enrere", en: "Date is … days ago or earlier", de: "Datum liegt … Tage oder länger zurück" },
+  "hl.date.inDaysOrMore": { es: "La fecha es de aquí a … días y adelante", ca: "La data és d'aquí a … dies i endavant", en: "Date is in … days or later", de: "Datum liegt in … Tagen oder später" },
+  "hl.date.empty": { es: "La fecha está vacía", ca: "La data està buida", en: "Date is empty", de: "Datum ist leer" },
+  "hl.date.notEmpty": { es: "La fecha no está vacía", ca: "La data no està buida", en: "Date is not empty", de: "Datum ist nicht leer" },
   "param.suggest.hint": { es: "Parámetros de otras listas", ca: "Paràmetres d'altres llistes", en: "Parameters from other lists", de: "Parameter aus anderen Listen" },
-  "list.move": { es: "Mover la lista (arrastra o usa las flechas)", ca: "Mou la llista (arrossega o fes servir les fletxes)", en: "Move list (drag or use the arrow keys)", de: "Liste verschieben (ziehen oder Pfeiltasten)" },
+  "list.move": { es: "Fijar la lista (clic) o moverla (arrastra o usa las flechas)", ca: "Fixa la llista (clic) o mou-la (arrossega o fes servir les fletxes)", en: "Pin list (click) or move it (drag or use the arrow keys)", de: "Liste fixieren (Klick) oder verschieben (ziehen oder Pfeiltasten)" },
+  "list.unpin": { es: "Lista fijada (clic para soltarla)", ca: "Llista fixada (clic per deixar-la anar)", en: "List pinned (click to unpin)", de: "Liste fixiert (Klick zum Lösen)" },
   "list.open": { es: "Abrir la lista a pantalla completa", ca: "Obre la llista a pantalla completa", en: "Open list full screen", de: "Liste im Vollbild öffnen" },
   "list.back": { es: "Volver a las listas", ca: "Torna a les llistes", en: "Back to lists", de: "Zurück zu den Listen" },
   "task.delete": { es: "Eliminar tarea", ca: "Elimina la tasca", en: "Delete task", de: "Aufgabe löschen" },
@@ -342,6 +354,8 @@ const TRANSLATIONS = {
   "sort.source.name": { es: "Lista de origen (por nombre)", ca: "Llista d'origen (per nom)", en: "Source list (by name)", de: "Quellliste (nach Name)" },
   "dir.order.asc": { es: "Como en el menú", ca: "Com al menú", en: "As in the menu", de: "Wie im Menü" },
   "dir.order.desc": { es: "Al revés", ca: "Al revés", en: "Reversed", de: "Umgekehrt" },
+  "dir.order.custom": { es: "Personalizado", ca: "Personalitzat", en: "Custom", de: "Benutzerdefiniert" },
+  "order.move": { es: "Mover (arrastra o usa las flechas)", ca: "Mou (arrossega o fes servir les fletxes)", en: "Move (drag or use the arrow keys)", de: "Verschieben (ziehen oder Pfeiltasten)" },
   "req.all": { es: "Todas las condiciones (Y)", ca: "Totes les condicions (I)", en: "All conditions (AND)", de: "Alle Bedingungen (UND)" },
   "req.any": { es: "Alguna condición (O)", ca: "Alguna condició (O)", en: "Any condition (OR)", de: "Eine der Bedingungen (ODER)" },
   "req.within.label": { es: "En este grupo se cumplen", ca: "En aquest grup es compleixen", en: "In this group, meet", de: "In dieser Gruppe erfüllt" },
@@ -801,6 +815,30 @@ const TRANSLATIONS = {
     ca: "En eliminar una tasca o un període apareix una finestra al mig de la pantalla per confirmar. En un període recurrent pots triar si eliminar només el d'aquell dia, aquell dia i els següents, o tots.",
     en: "When deleting a task or a period, a window appears in the center of the screen to confirm. In a recurring period, you can choose whether to delete only that day, that day and the following days, or all.",
     de: "Beim Löschen einer Aufgabe oder eines Zeitraums erscheint ein Fenster in der Mitte des Bildschirms zur Bestätigung. Bei einem wiederkehrenden Zeitraum kannst du wählen, ob nur dieser Tag, dieser Tag und die folgenden Tage oder alle gelöscht werden sollen."
+  },
+  "about.versions.v012.label": {
+    es: "v.0.3.2-beta",
+    ca: "v.0.3.2-beta",
+    en: "v.0.3.2-beta",
+    de: "v.0.3.2-beta"
+  },
+  "about.versions.v012.date": {
+    es: "13/12/2026",
+    ca: "13/12/2026",
+    en: "13/12/2026",
+    de: "13/12/2026"
+  },
+  "about.versions.v012.title": {
+    es: "Fijación, fechas y orden de las listas",
+    ca: "Fixació, dates i ordre de les llistes",
+    en: "Fixation, dates and order of lists",
+    de: "Fixierung, Daten und Reihenfolge von Listen"
+  },
+  "about.versions.v012.body": {
+    es: "Ahora se pueden fijar los bloques en el menú, para impedir su movimiento automático. También se han mejorado las opciones para ordenar según la lista de procedencia y para ordenar según la fecha.",
+    ca: "Ara es poden fixar els blocs en el menú, per impedir el seu moviment automàtic. També s'han millorat les opcions per ordenar segons la llista de procedència i per ordenar segons la data.",
+    en: "Now you can pin blocks in the menu to prevent their automatic movement. Also, the options for sorting by source list and by date have been improved.",
+    de: "Jetzt können Blöcke im Menü fixiert werden, um ihren automatischen Bewegung zu verhindern. Auch die Optionen zum Sortieren nach Quellliste und nach Datum wurden verbessert."
   },
 
   "list.kind.schedule": { es: "Horario", ca: "Horari", en: "Schedule", de: "Zeitplan" },

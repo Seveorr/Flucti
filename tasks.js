@@ -120,13 +120,14 @@
   // ("all", Y) o alguna ("any", O) y, entre grupos, también ("match" de la raíz).
   const DEFAULT_HIGHLIGHT = { match: "all", color: "auto", blink: false, groups: [{ match: "all", conditions: [{ param: "due", op: "inDays", value: 1 }] }] };
   const HL_OPS = {
-    date: ["overdue", "today", "inDays", "withinDays", "empty", "notEmpty"],
+    date: ["before", "beforeOrToday", "today", "afterOrToday", "after", "daysAgo", "inDays", "daysAgoOrMore", "inDaysOrMore", "empty", "notEmpty"],
     select: ["is", "isNot", "empty", "notEmpty"],
     text: ["contains", "empty", "notEmpty"],
     number: ["gt", "lt", "eq", "empty", "notEmpty"],
     checkbox: ["checked", "unchecked"],
   };
-  const HL_NEEDS = { inDays: "number", withinDays: "number", is: "select", isNot: "select", contains: "text", gt: "number", lt: "number", eq: "number" };
+  // "overdue" y "withinDays" son de versiones anteriores: "overdue" pasa a "before"; "withinDays" se sigue entendiendo, pero ya no se ofrece.
+  const HL_NEEDS = { daysAgo: "number", inDays: "number", daysAgoOrMore: "number", inDaysOrMore: "number", withinDays: "number", is: "select", isNot: "select", contains: "text", gt: "number", lt: "number", eq: "number" };
   const hlGroup = (type) => (type === "textarea" ? "text" : type);
 
   // Cómo se ve un parámetro en las tareas de una lista: título, descripción, dato (texto pequeño),
@@ -156,6 +157,9 @@
       links: [],
       filter: { match: "all", groups: [] },
       hidden: false,
+      pinned: false, // fijada: no se mueve de su sitio al repartirse las listas (pinCol, pinRow: su columna y fila)
+      pinCol: null,
+      pinRow: 0,
       showCompleted: false,
       sort: clone(DEFAULT_SORT),
       params: clone(params),
@@ -255,10 +259,10 @@
 
   // Condiciones válidas (sin las de operaciones desconocidas).
   function normalizeConditions(raw) {
-    const ops = new Set(Object.values(HL_OPS).flat());
+    const ops = new Set([...Object.values(HL_OPS).flat(), "overdue", "withinDays"]);
     return (Array.isArray(raw) ? raw : [])
       .filter((c) => c && typeof c.param === "string" && ops.has(c.op))
-      .map((c) => ({ param: c.param, op: c.op, value: c.value === undefined || c.value === null ? "" : c.value }));
+      .map((c) => ({ param: c.param, op: c.op === "overdue" ? "before" : c.op, value: c.value === undefined || c.value === null ? "" : c.value }));
   }
 
   // Requisitos { match, groups }. El formato anterior ({ match, conditions }) pasa a un único grupo.
@@ -371,9 +375,14 @@
         filter: normalizeRequirements(l.filter),
         name: typeof l.name === "string" && l.name.trim() ? l.name : null,
         hidden: l.hidden === true,
+        pinned: l.pinned === true,
+        pinCol: l.pinned === true && (l.pinCol === 0 || l.pinCol === 1) ? l.pinCol : null,
+        pinRow: Number.isInteger(l.pinRow) && l.pinRow >= 0 ? l.pinRow : 0,
         showCompleted: l.showCompleted === true,
         sort: Array.isArray(l.sort)
-          ? l.sort.filter((s) => s && typeof s.by === "string" && (s.dir === "asc" || s.dir === "desc")).map((s) => ({ by: s.by, dir: s.dir }))
+          ? l.sort
+            .filter((s) => s && typeof s.by === "string" && (s.dir === "asc" || s.dir === "desc" || (s.dir === "custom" && s.by === "sourceOrder")))
+            .map((s) => ({ by: s.by, dir: s.dir, ...(Array.isArray(s.order) ? { order: s.order.filter((id) => typeof id === "string") } : {}) }))
           : clone(DEFAULT_SORT),
         // Las listas guardadas antes de tener parámetros propios conservan los que había.
         params:
@@ -656,7 +665,7 @@
     return criteria;
   }
 
-  function sortValue(task, by, params, nameFn) {
+  function sortValue(task, by, params, nameFn, rule) {
     switch (by) {
       case "due":
         return dateKey(dueOf(task));
@@ -670,7 +679,12 @@
         return task.values.source;
       case "sourceOrder": {
         // la lista de procedencia, según su posición entre las listas (la que se cambia arrastrándolas)
+        // o, en "personalizado", según el orden elegido (las que no están en él, detrás y como en el menú)
         const i = state.lists.findIndex((l) => l.id === task.sourceId);
+        if (rule && rule.dir === "custom") {
+          const k = (rule.order || []).indexOf(task.sourceId);
+          return k !== -1 ? k : i === -1 ? null : (rule.order || []).length + i;
+        }
         return i === -1 ? null : i;
       }
       case "created":
@@ -698,9 +712,10 @@
     const nameFn = (task) => nameOf(task, source);
 
     return [...tasks].sort((a, b) => {
-      for (const { by, dir } of rules) {
-        const va = sortValue(a, by, params, nameFn);
-        const vb = sortValue(b, by, params, nameFn);
+      for (const rule of rules) {
+        const { by, dir } = rule;
+        const va = sortValue(a, by, params, nameFn, rule);
+        const vb = sortValue(b, by, params, nameFn, rule);
         const missingA = va === null || va === undefined;
         const missingB = vb === null || vb === undefined;
         if (missingA && missingB) continue;
@@ -794,7 +809,7 @@
   const rawValue = (task, id) => (id === "title" ? task.title : id === "due" ? dueOf(task) : task.values[id]);
 
   function defaultConditionValue(op, info) {
-    if (op === "inDays" || op === "withinDays") return 1;
+    if (["inDays", "withinDays", "daysAgo", "daysAgoOrMore", "inDaysOrMore"].includes(op)) return 1;
     if (HL_NEEDS[op] === "select") return ((info && info.options) || [])[0]?.id ?? "";
     if (HL_NEEDS[op] === "number") return 0;
     return "";
@@ -822,11 +837,19 @@
     if (type === "date") {
       const diff = diffDays(raw.date, todayString());
       const n = Number(cond.value);
-      if (cond.op === "overdue") return diff < 0;
-      if (cond.op === "today") return diff === 0;
-      if (cond.op === "inDays") return diff === n;
-      if (cond.op === "withinDays") return diff >= 0 && diff <= n;
-      return false;
+      switch (cond.op) {
+        case "before": case "overdue": return diff < 0;
+        case "beforeOrToday": return diff <= 0;
+        case "today": return diff === 0;
+        case "afterOrToday": return diff >= 0;
+        case "after": return diff > 0;
+        case "daysAgo": return diff === -n;
+        case "inDays": return diff === n;
+        case "daysAgoOrMore": return diff <= -n;
+        case "inDaysOrMore": return diff >= n;
+        case "withinDays": return diff >= 0 && diff <= n;
+        default: return false;
+      }
     }
     if (type === "select") return cond.op === "is" ? raw === cond.value : cond.op === "isNot" ? raw !== cond.value : false;
     if (type === "number") {
@@ -1200,17 +1223,19 @@
         "header",
         { class: "card-head" },
         h("button", {
-          class: "icon-btn small grip",
+          class: `icon-btn small grip${list.pinned ? " is-pinned" : ""}`,
           type: "button",
-          "aria-label": `${t("list.move")}: ${listName(list)}`,
-          onpointerdown: (event) => startDrag(event, list.id),
+          "aria-pressed": String(list.pinned === true),
+          "aria-label": `${t(list.pinned ? "list.unpin" : "list.move")}: ${listName(list)}`,
+          onpointerdown: (event) => startDrag(event, list.id), // un clic fija o suelta la lista; arrastrar la mueve
+          onclick: (event) => event.detail === 0 && togglePin(list.id), // con el teclado (Intro o espacio)
           onkeydown: (event) => {
             const by = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
             if (!by) return;
             event.preventDefault();
             moveList(list.id, by);
           },
-        }, icon("grip", 18)),
+        }, icon(list.pinned ? "pin" : "grip", 18)),
         h(
           "h2",
           { class: "card-title" },
@@ -1775,12 +1800,34 @@
     saveState();
   }
 
-  // Con el teclado: flechas sobre el asa de la lista.
+  // Una tarjeta de lista fijada (o null): no se mueve de su sitio.
+  const pinnedOf = (card) => {
+    const list = card.dataset && card.dataset.list ? state.lists.find((l) => l.id === card.dataset.list) : null;
+    return list && list.pinned ? list : null;
+  };
+
+  // Fija o suelta una lista. Al fijarla se queda donde está: su columna y fila se anotan en el siguiente reparto.
+  function togglePin(id, render = true) {
+    const list = state.lists.find((l) => l.id === id);
+    if (!list) return;
+    list.pinned = !list.pinned;
+    list.pinCol = null;
+    list.pinRow = 0;
+    saveState();
+    if (!render) return;
+    renderGrid();
+    const grip = $("lists-grid").querySelector(`[data-list="${id}"] .grip`);
+    if (grip) grip.focus();
+  }
+
+  // Con el teclado: flechas sobre el asa de la lista. Las fijadas no se mueven ni se pueden saltar de sitio.
   function moveList(id, by) {
     const ids = visibleLists().map((l) => l.id);
     const i = ids.indexOf(id);
-    const j = i + by;
-    if (i < 0 || j < 0 || j >= ids.length) return;
+    if (i < 0 || state.lists.find((l) => l.id === id).pinned) return;
+    let j = i + by;
+    while (j >= 0 && j < ids.length && state.lists.find((l) => l.id === ids[j]).pinned) j += by;
+    if (j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]];
     applyOrder(ids);
     renderGrid();
@@ -1789,49 +1836,70 @@
   }
 
   // Arrastrar una lista por su asa: la tarjeta sigue al puntero y un hueco marca dónde caerá. Las columnas se
-  // vuelven a repartir en cada cambio, así que quedan siempre igualadas.
+  // vuelven a repartir en cada cambio, así que quedan siempre igualadas. Un clic sin arrastrar fija o suelta la lista;
+  // las fijadas no se arrastran y las demás se mueven alrededor de ellas.
   function startDrag(event, listId) {
     if (event.button !== undefined && event.button !== 0) return;
     const card = event.currentTarget.closest(".list-card");
     if (!card || expandedId) return;
     event.preventDefault();
 
-    const all = [...$("lists-grid").querySelectorAll(":scope > .lists-col > *")];
-    const addCard = all.find((c) => !c.dataset.list); // el recuadro de "Nueva lista" siempre va al final
-    const seq = all.filter((c) => c.dataset.list);
-    const rect = card.getBoundingClientRect();
-    const grabX = event.clientX - rect.left;
-    const grabY = event.clientY - rect.top;
-    const placeholder = h("div", { class: "list-card list-card-placeholder", style: `height:${rect.height}px` });
-    seq[seq.indexOf(card)] = placeholder;
-
-    Object.assign(card.style, { position: "fixed", left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, zIndex: "30", pointerEvents: "none" });
-    card.classList.add("is-dragging");
-    document.body.append(card);
-    document.documentElement.classList.add("is-dragging");
-    Flucti.dragging = true;
-    placeCards([...seq, addCard]);
-
-    let x = event.clientX;
-    let y = event.clientY;
+    const pinned = Boolean(pinnedOf(card));
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let x = startX;
+    let y = startY;
+    let lifted = false;
     let lastSwap = 0;
     let raf = 0;
+    let seq;
+    let addCard;
+    let placeholder;
+    let grabX;
+    let grabY;
+
+    // Levanta la tarjeta en cuanto el puntero se mueve de verdad (un simple clic no la levanta).
+    const lift = () => {
+      lifted = true;
+      const all = [...$("lists-grid").querySelectorAll(":scope > .lists-col > *")];
+      addCard = all.find((c) => !c.dataset.list); // el recuadro de "Nueva lista" siempre va al final
+      seq = all.filter((c) => c.dataset.list);
+      const rect = card.getBoundingClientRect();
+      grabX = startX - rect.left;
+      grabY = startY - rect.top;
+      placeholder = h("div", { class: "list-card list-card-placeholder", style: `height:${rect.height}px` });
+      seq[seq.indexOf(card)] = placeholder;
+
+      Object.assign(card.style, { position: "fixed", left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, zIndex: "30", pointerEvents: "none" });
+      card.classList.add("is-dragging");
+      document.body.append(card);
+      document.documentElement.classList.add("is-dragging");
+      Flucti.dragging = true;
+      placeCards([...seq, addCard]);
+      raf = requestAnimationFrame(tick);
+    };
 
     const update = () => {
       card.style.left = `${x - grabX}px`;
       card.style.top = `${y - grabY}px`;
       if (performance.now() - lastSwap < 160) return; // evita saltos de un lado a otro al recolocar
       const target = [...seq, addCard].find((c) => {
-        if (c === placeholder) return false;
+        if (c === placeholder || pinnedOf(c)) return false; // las fijadas no se pisan
         const r = c.getBoundingClientRect();
         return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
       });
       if (!target) return;
-      const from = seq.indexOf(placeholder);
-      const to = target === addCard ? seq.length - 1 : seq.indexOf(target);
+      // el hueco se mueve solo entre las no fijadas: las fijadas conservan su posición en el orden
+      const free = seq.filter((c) => !pinnedOf(c));
+      const from = free.indexOf(placeholder);
+      const to = target === addCard ? free.length - 1 : free.indexOf(target);
       if (to === from) return;
-      seq.splice(from, 1);
-      seq.splice(to, 0, placeholder);
+      free.splice(from, 1);
+      free.splice(to, 0, placeholder);
+      let k = 0;
+      seq.forEach((c, i) => {
+        if (!pinnedOf(c)) seq[i] = free[k++];
+      });
       lastSwap = performance.now();
       placeCards([...seq, addCard]);
     };
@@ -1847,12 +1915,17 @@
     const move = (e) => {
       x = e.clientX;
       y = e.clientY;
+      if (!lifted && !pinned && Math.hypot(x - startX, y - startY) > 5) lift();
     };
     const end = (e) => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
       cancelAnimationFrame(raf);
+      if (!lifted) {
+        if (e.type === "pointerup" && Math.hypot(e.clientX - startX, e.clientY - startY) <= 5) togglePin(listId); // un clic
+        return;
+      }
       card.remove();
       document.documentElement.classList.remove("is-dragging");
       Flucti.dragging = false;
@@ -1862,7 +1935,6 @@
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", end);
-    raf = requestAnimationFrame(tick);
   }
 
   // Lista a pantalla completa: sustituye a la rejilla hasta que se cierra (flecha o Esc).
@@ -1999,26 +2071,62 @@
     restoreSchedScroll();
   }
 
+  // Las listas fijadas conservan su columna y su fila (list.pinCol, list.pinRow); las demás se reparten entre los
+  // huecos que quedan, en su orden y de la forma más igualada. Una lista recién fijada anota su sitio en el primer
+  // reparto, que es el que se ve en pantalla.
   function splitCards(cards) {
     const [left, right] = $("lists-grid").children;
     left.replaceChildren(...cards); // primero todas juntas, a la misma anchura que tendrán después
     right.replaceChildren();
     if (!wide.matches || cards.length < 2) return;
 
-    const heights = cards.map((card) => card.getBoundingClientRect().height);
+    const heights = new Map(cards.map((card) => [card, card.getBoundingClientRect().height]));
     const gap = parseFloat(getComputedStyle(left).rowGap) || 0;
-    const sum = (from, to) => heights.slice(from, to).reduce((total, height) => total + height, 0) + gap * Math.max(0, to - from - 1);
-
-    let split = 1;
-    let best = Infinity;
-    for (let k = 1; k < cards.length; k++) {
-      const difference = Math.abs(sum(0, k) - sum(k, cards.length));
-      if (difference < best) {
-        best = difference;
-        split = k;
+    const total = (col) => col.reduce((sum, card) => sum + heights.get(card), 0) + gap * Math.max(0, col.length - 1);
+    // el reparto de "build(k)" que deja las dos columnas más igualadas, probando k de min a max
+    const best = (build, min, max) => {
+      let split = min;
+      let diff = Infinity;
+      for (let k = min; k <= max; k++) {
+        const [a, b] = build(k);
+        const d = Math.abs(total(a) - total(b));
+        if (d < diff) {
+          diff = d;
+          split = k;
+        }
       }
+      return build(split);
+    };
+
+    // columnas con las fijadas en su sitio ("fixed") y el resto de tarjetas ("rest") repartidas entre los huecos
+    const layout = (fixed, rest) => {
+      const build = (k) => {
+        const cols = [rest.slice(0, k), rest.slice(k)];
+        for (const card of [...fixed].sort((p, q) => pinnedOf(p).pinRow - pinnedOf(q).pinRow)) {
+          const list = pinnedOf(card);
+          cols[list.pinCol].splice(Math.min(list.pinRow, cols[list.pinCol].length), 0, card);
+        }
+        return cols;
+      };
+      return fixed.length ? best(build, 0, rest.length) : best(build, 1, rest.length - 1);
+    };
+
+    const pinned = cards.filter(pinnedOf);
+    const fresh = pinned.filter((card) => pinnedOf(card).pinCol === null); // recién fijadas: aún sin sitio anotado
+    if (fresh.length) {
+      const fixed = pinned.filter((card) => !fresh.includes(card));
+      const [a, b] = layout(fixed, cards.filter((card) => !fixed.includes(card)));
+      for (const card of fresh) {
+        const list = pinnedOf(card);
+        const i = a.indexOf(card);
+        list.pinCol = i >= 0 ? 0 : 1;
+        list.pinRow = i >= 0 ? i : b.indexOf(card);
+      }
+      saveState();
     }
-    right.append(...cards.slice(split));
+    const [a, b] = layout(pinned, cards.filter((card) => !pinnedOf(card)));
+    left.replaceChildren(...a);
+    right.replaceChildren(...b);
   }
 
   // Vuelve a repartir las tarjetas que ya están en pantalla (al cambiar el ancho o cargarse la tipografía).
@@ -3288,8 +3396,15 @@
         dateKey: "about.versions.v011.date",
         titleKey: "about.versions.v011.title",
         bodyKey: "about.versions.v011.body",
-        openByDefault: true
+        openByDefault: false
       },
+      {
+        versionKey: "about.versions.v012.label",
+        dateKey: "about.versions.v012.date",
+        titleKey: "about.versions.v012.title",
+        bodyKey: "about.versions.v012.body",
+        openByDefault: true
+      }
     ];
 
     releases.forEach(({ versionKey, dateKey, titleKey, bodyKey, openByDefault }) => {
@@ -3546,9 +3661,10 @@
       dropdown({
         value: rule.dir,
         label: t("list.sort"),
-        options: ["asc", "desc"].map((dir) => ({ value: dir, label: t(`dir.${kindOf(rule.by)}.${dir}`) })),
+        options: (rule.by === "sourceOrder" ? ["asc", "desc", "custom"] : ["asc", "desc"]).map((dir) => ({ value: dir, label: t(`dir.${kindOf(rule.by)}.${dir}`) })),
         onChange: (dir) => {
           rule.dir = dir;
+          if (dir === "custom" && !Array.isArray(rule.order)) rule.order = [];
           changed();
         },
       }),
@@ -3585,6 +3701,82 @@
     );
   }
 
+  // Lista que se reordena arrastrando el asa (o con las flechas): items = [{ id, label }]; onChange recibe los ids en el nuevo orden.
+  function orderList(items, onChange) {
+    const ul = h("ul", { class: "order-list" });
+    const current = () => [...ul.children].map((li) => li.dataset.id);
+
+    const drag = (event, li) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      const before = current().join();
+      li.classList.add("is-dragging");
+      document.documentElement.classList.add("is-dragging");
+      const move = (e) => {
+        const next = [...ul.children].find((row) => {
+          if (row === li) return false;
+          const r = row.getBoundingClientRect();
+          return e.clientY < r.top + r.height / 2;
+        });
+        if (next) {
+          if (li.nextElementSibling !== next) ul.insertBefore(li, next);
+        } else if (ul.lastElementChild !== li) {
+          ul.append(li);
+        }
+      };
+      const end = (e) => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", end);
+        window.removeEventListener("pointercancel", end);
+        li.classList.remove("is-dragging");
+        document.documentElement.classList.remove("is-dragging");
+        if (e.type === "pointerup" && current().join() !== before) onChange(current());
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+    };
+
+    items.forEach((item) => {
+      const li = h(
+        "li",
+        { class: "order-row", dataset: { id: item.id } },
+        h("button", {
+          class: "icon-btn small grip",
+          type: "button",
+          "aria-label": `${t("order.move")}: ${item.label}`,
+          onpointerdown: (event) => drag(event, li),
+          onkeydown: (event) => {
+            const by = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+            const sibling = by < 0 ? li.previousElementSibling : li.nextElementSibling;
+            if (!by || !sibling) return;
+            event.preventDefault();
+            if (by < 0) ul.insertBefore(li, sibling);
+            else ul.insertBefore(sibling, li);
+            onChange(current());
+          },
+        }, icon("grip", 18)),
+        h("span", { class: "order-name", text: item.label })
+      );
+      ul.append(li);
+    });
+    return ul;
+  }
+
+  // Orden personalizado de las listas de origen de una dependiente.
+  function customOrderEditor(list, rule) {
+    const sources = list.links.map((k) => state.lists.find((l) => l.id === k.listId)).filter(Boolean);
+    const known = (rule.order || []).filter((id) => sources.some((l) => l.id === id));
+    const ids = [...known, ...sources.map((l) => l.id).filter((id) => !known.includes(id))]; // las nuevas, al final
+    if (!ids.length) return null;
+    return orderList(ids.map((id) => ({ id, label: listName(sources.find((l) => l.id === id)) })), (order) => {
+      rule.order = order;
+      saveState();
+      renderGrid();
+      renderListDialog();
+    });
+  }
+
   function deleteList(id) {
     if (expandedId === id) closeFull();
     state.lists = state.lists.filter((l) => l.id !== id);
@@ -3610,7 +3802,7 @@
       "section",
       { class: "settings-section" },
       h("p", { class: "settings-hint", text: t("list.sort.hint") }),
-      ...rules.map((_, i) => sortRow(list, rules, i, criteria)),
+      ...rules.flatMap((rule, i) => [sortRow(list, rules, i, criteria), rule.by === "sourceOrder" && rule.dir === "custom" ? customOrderEditor(list, rule) : null]),
       unused
         ? h("button", {
           class: "text-btn",
@@ -3758,10 +3950,12 @@
           rebuild();
         },
       });
+      const isDate = hlGroup(info.type) === "date";
+      const ops = cond.op === "withinDays" ? [...opsFor(info), "withinDays"] : opsFor(info); // la condición antigua se conserva mientras se use
       const opSelect = dropdown({
         value: cond.op,
         label: t("hl.op"),
-        options: opsFor(info).map((op) => ({ value: op, label: t(`hl.op.${op}`) })),
+        options: ops.map((op) => ({ value: op, label: t(isDate && op !== "withinDays" ? `hl.date.${op}` : `hl.op.${op}`) })),
         onChange: (op) => {
           if (HL_NEEDS[op] !== HL_NEEDS[cond.op]) cond.value = defaultConditionValue(op, info);
           cond.op = op;
@@ -4074,7 +4268,7 @@
 
     $("list-body").replaceChildren(
       h("div", { class: "field-group" }, h("label", { class: "field-label", for: "list-name-input", text: t("list.name") }), nameInput),
-      schedule ? daysField(list) : null,
+      ...(schedule ? [daysField(list)] : []), // (replaceChildren escribiría "null" si se le pasa null)
       h("div", { class: "list-tabs" }, tabs),
       section,
       h(
@@ -4109,7 +4303,7 @@
           t("list.hide")
         )
       ),
-      schedule ? null : h("button", {
+      schedule ? "" : h("button", {
         class: "text-btn",
         type: "button",
         text: t("sched.add"),
