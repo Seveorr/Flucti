@@ -881,6 +881,13 @@ textarea.field {
   gap: var(--space-s);
 }
 
+.repeat-end {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+
 .repeat-row {
   display: flex;
   align-items: center;
@@ -2315,8 +2322,20 @@ body.ready .list-full {
   background: var(--surface);
 }
 
+/* A pantalla completa, las flechas para cambiar de día o de mes se quedan fijas bajo la cabecera de la lista (y debajo, los días). */
+.list-card-full .sched-nav {
+  position: sticky;
+  top: 3.75rem;
+  z-index: 4;
+  box-sizing: border-box;
+  height: 2.75rem;
+  margin: 0;
+  padding-bottom: 0.5rem;
+  background: var(--surface);
+}
+
 .list-card-full .sched-head {
-  top: 3.75rem; /* justo debajo de la cabecera de la lista */
+  top: 6.5rem; /* justo debajo de la cabecera de la lista y de las flechas */
 }
 
 .sched-day {
@@ -2447,6 +2466,23 @@ body.ready .list-full {
   align-items: center;
   gap: 0.4rem;
   font-size: 0.74rem;
+}
+
+.ev-task.has-body {
+  align-items: flex-start;
+}
+
+.ev-task-body {
+  min-width: 0;
+}
+
+.ev-task .task-name {
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.ev-task .task-meta {
+  font-size: 0.68rem;
 }
 
 .ev-task .check {

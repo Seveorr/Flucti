@@ -750,7 +750,6 @@
   const scrollHint = document.querySelector(".scroll-hint");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const MOVE_DURATION = 800; // igual que --move en style.css
-  const VIEW_KEY = "view:v1";
 
   // Con una ventana abierta (ajustes, tarea, lista), una lista a pantalla completa o una lista arrastrándose,
   // los gestos de la página se ignoran.
@@ -772,11 +771,6 @@
     clearTimeout(openTimer);
     if (inTasks) openTimer = setTimeout(() => tasksSection.classList.add("open"), openDelay); // las listas aparecen al pasar de la mitad
     else tasksSection.classList.remove("open");
-    try {
-      sessionStorage.setItem(VIEW_KEY, next);
-    } catch {
-      /* se ignora */
-    }
   }
 
   function goTo(next) {
@@ -904,18 +898,7 @@
     goDown();
   });
 
-  // Al recargar se vuelve a la pantalla en que se estaba (sin animación).
-  let startView = "home";
-  try {
-    if (location.hash === "#tasks" || sessionStorage.getItem(VIEW_KEY) === "tasks") startView = "tasks";
-  } catch {
-    /* se ignora */
-  }
-  if (startView === "tasks") {
-    document.documentElement.classList.add("no-transition");
-    applyView("tasks", 0);
-    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("no-transition")));
-  }
+  // Al entrar o recargar se empieza siempre en la pantalla de inicio (la hora).
 
   /* ------------------------------------------------------------------------
      Inicio

@@ -153,7 +153,7 @@
       id,
       kind,
       name,
-      ...(kind === "schedule" ? { days: 0, height: 0, hour: 0 } : {}), // días a la vez (0 = automático), alto del bloque y alto de una hora en rem (0 = el de siempre)
+      ...(kind === "schedule" ? { days: 0, height: 0, hour: 0, taskLayout: null } : {}), // días a la vez (0 = automático), alto del bloque y alto de una hora en rem (0 = el de siempre); taskLayout: aspecto de las tareas en sus períodos (null = el de siempre)
       links: [],
       filter: { match: "all", groups: [] },
       hidden: false,
@@ -255,6 +255,20 @@
       layout.push({ id: e.id, style: e.style, color: isColor(e.color) ? e.color : DEFAULT_COLOR });
     }
     return layout;
+  }
+
+  // Aspecto de las tareas dentro de los períodos de un horario: como el de una lista, pero por parámetro "de cualquier lista"
+  // (key: ver taskKeyOf). null = sin personalizar.
+  function normalizeTaskLayout(raw) {
+    if (!Array.isArray(raw)) return null;
+    const out = [];
+    const seen = new Set();
+    for (const e of raw) {
+      if (!e || typeof e.key !== "string" || seen.has(e.key) || !STYLES.includes(e.style)) continue;
+      seen.add(e.key);
+      out.push({ key: e.key, style: e.style, color: isColor(e.color) ? e.color : DEFAULT_COLOR });
+    }
+    return out;
   }
 
   // Condiciones válidas (sin las de operaciones desconocidas).
@@ -369,6 +383,7 @@
             days: Number.isInteger(l.days) && l.days >= 1 && l.days <= 7 ? l.days : 0,
             height: Number.isFinite(l.height) && l.height >= 8 && l.height <= 90 ? l.height : 0,
             hour: Number.isFinite(l.hour) && l.hour >= 1.5 && l.hour <= 12 ? l.hour : 0,
+            taskLayout: normalizeTaskLayout(l.taskLayout),
           }
           : {}),
         links: l.kind === "linked" ? normalizeLinks(l.links) : [],
@@ -416,8 +431,8 @@
         values: x.values && typeof x.values === "object" ? x.values : {},
         createdAt: Number.isFinite(x.createdAt) ? x.createdAt : Date.now(),
       };
-      if (recurring) task.recurrence = x.recurrence;
-      else if (x.done === true) {
+      if (recurring) task.recurrence = x.recurrence; // puede llevar until (hasta cuándo), count (cuántas veces) y done (las ya hechas)
+      if (x.done === true) {
         task.done = true;
         task.completedAt = Number.isFinite(x.completedAt) ? x.completedAt : task.createdAt;
       }
@@ -775,13 +790,19 @@
   }
 
   function repeatSummary(rec) {
-    if (rec.mode === "weekdays") return WEEK_ORDER.filter((d) => rec.days.includes(d)).map((d) => weekdayName(d)).join(", ");
-    if (rec.every === 1) return t(`repeat.summary.${rec.unit}`);
-    return t("repeat.summary.many", { count: rec.every, unit: tn(`repeat.unit.${rec.unit}`, rec.every) });
+    let text;
+    if (rec.mode === "weekdays") text = WEEK_ORDER.filter((d) => rec.days.includes(d)).map((d) => weekdayName(d)).join(", ");
+    else if (rec.every === 1) text = t(`repeat.summary.${rec.unit}`);
+    else text = t("repeat.summary.many", { count: rec.every, unit: tn(`repeat.unit.${rec.unit}`, rec.every) });
+    if (rec.count) text += ` · ${t("repeat.end.summary.count", { done: rec.done || 0, count: rec.count })}`;
+    else if (rec.until) text += ` · ${t("repeat.end.summary.until", { date: new Intl.DateTimeFormat(I18n.current().locale, { day: "numeric", month: "short", year: "numeric" }).format(parseDateString(rec.until)) })}`;
+    return text;
   }
 
   const recurrenceValid = (rec) =>
-    rec.mode === "weekdays" ? rec.days.length > 0 : Number.isInteger(rec.every) && rec.every >= 1 && rec.every <= 999;
+    (rec.mode === "weekdays" ? rec.days.length > 0 : Number.isInteger(rec.every) && rec.every >= 1 && rec.every <= 999) &&
+    (rec.end !== "until" || Boolean(rec.until)) &&
+    (rec.end !== "count" || (Number.isInteger(rec.count) && rec.count >= 1 && rec.count <= 999));
 
   /* ------------------------------------------------------------------------
      Resaltado: cada lista dice qué tareas se resaltan con condiciones sobre sus parámetros
@@ -1026,7 +1047,10 @@
 
   function entryNode(task, info, entry) {
     const shown = shownValue(task, info, entry.style);
-    if (!shown) return null;
+    return shown ? shownNode(task, shown, entry) : null;
+  }
+
+  function shownNode(task, shown, entry) {
     if (entry.style === "title") return h("span", { class: "task-name", text: shown.text });
     if (entry.style === "description") return h("div", { class: "task-desc", html: shown.html, text: shown.html ? null : shown.text });
     if (entry.style === "badge") {
@@ -1051,12 +1075,12 @@
   }
 
   // Los parámetros de una tarea (o de un período) en el orden y con el aspecto de la lista.
-  function entryBlocks(task, list, infos) {
+  function entryBlocks(task, list, infos, entries) {
     const blocks = [];
     let row = null;
-    for (const entry of layoutOf(list)) {
+    for (const entry of entries || layoutOf(list)) { // sin entradas propias (null), el aspecto de la lista
       if (entry.style === "hidden") continue;
-      const node = entryNode(task, infos.get(entry.id), entry);
+      const node = entry.name ? shownNode(task, { text: nameOf(task, list.params) }, entry) : entryNode(task, infos.get(entry.id), entry); // "name": el nombre de la tarea, sea cual sea su parámetro referente
       if (!node) continue;
       if (entry.style === "title" || entry.style === "description") {
         blocks.push(node);
@@ -1073,7 +1097,7 @@
     return blocks;
   }
 
-  function taskElement(task, list, entering) {
+  function taskElement(task, list, entering, entries) {
     const infos = new Map(allParams(list.params).map((p) => [p.id, p]));
     const hl = highlightOf(task, list); // las tareas que cumplen el resaltado de la lista
     const item = h("li", {
@@ -1086,6 +1110,7 @@
       type: "checkbox",
       class: "check",
       checked: task.done === true,
+      disabled: task.locked === true, // una repetición de otro día de una recurrente: solo se ve
       "aria-label": t("task.complete", { name: nameOf(task, list.params) }),
       onchange: (event) => {
         const real = task.real || task; // en una lista dependiente, la tarea de verdad es la de su lista de origen
@@ -1094,7 +1119,7 @@
       },
     });
 
-    const blocks = entryBlocks(task, list, infos); // los parámetros, en el orden y con el aspecto de la lista
+    const blocks = entryBlocks(task, list, infos, entries); // los parámetros, en el orden y con el aspecto de la lista (o del período)
 
     const body = h("div", { class: "task-body", onclick: () => openTaskDialogForEdit(task.real || task) }, blocks);
     item.append(h("div", { class: "task-row" }, h("div", { class: "task-content" }, checkbox, body)));
@@ -1107,10 +1132,18 @@
     const list = viewList || state.lists.find((l) => l.id === task.listId); // la lista en la que se está viendo
 
     if (task.kind === "recurring") {
-      advanceRecurring(task, todayString()); // vuelve a aparecer con su siguiente fecha
-      saveState();
-      setTimeout(() => renderGrid(), STRIKE_DELAY);
-      return;
+      const rec = task.recurrence;
+      if (rec.count) rec.done = (rec.done || 0) + 1; // solo se cuentan si la repetición tiene un número de veces
+      const today = todayString();
+      const current = (task.values.date && task.values.date.date) || today;
+      // era la última repetición: las que tocaban ya están hechas (por número de veces o porque la siguiente pasa de la fecha final)
+      const last = Boolean(rec.count && rec.done >= rec.count) || Boolean(rec.until && nextOccurrence(rec, current > today ? current : today) > rec.until);
+      if (!last) {
+        advanceRecurring(task, today); // vuelve a aparecer con su siguiente fecha
+        saveState();
+        setTimeout(() => renderGrid(), STRIKE_DELAY);
+        return;
+      }
     }
     task.done = true;
     task.completedAt = Date.now();
@@ -1126,6 +1159,7 @@
   }
 
   function restoreTask(task) {
+    if (task.kind === "recurring" && task.recurrence && task.recurrence.done) task.recurrence.done -= 1; // una recurrente terminada vuelve a tener pendiente su última vez
     delete task.done;
     delete task.completedAt;
     saveState();
@@ -1388,6 +1422,50 @@
   };
   const targetName = (target) => (target.taskId ? nameOfTask(target.taskId) : target.listId ? listName(listById(target.listId)) : "");
 
+  // Aspecto de las tareas en los períodos: un parámetro es "el mismo" en todas las listas (ver paramKey); el vencimiento y la
+  // fecha de las recurrentes cuentan como uno.
+  const taskKeyOf = (info) => (info.id === "date" ? "due" : paramKey(info));
+
+  // Los parámetros que pueden tener las tareas de un período (los de todas las listas con tareas), por clave.
+  function taskParamInfos() {
+    const out = new Map();
+    for (const list of state.lists) {
+      if (list.kind === "schedule") continue;
+      for (const info of allParams(list.params)) {
+        if (info.id === "repeat" || (info.ref && info.id !== "title")) continue; // el nombre ya sale en "título"
+        const key = taskKeyOf(info);
+        if (!out.has(key)) out.set(key, info.id === "date" ? { ...info, id: "due", name: t("param.due") } : info);
+      }
+    }
+    return out;
+  }
+
+  // Las entradas del aspecto de un horario (siempre con todos los parámetros: los que faltan se añaden al final).
+  function taskLayoutOf(list) {
+    const infos = taskParamInfos();
+    const all = list.taskLayout || [];
+    for (const [key, info] of infos) if (!all.some((e) => e.key === key)) all.push({ key, style: defaultStyle(info.id), color: DEFAULT_COLOR });
+    return { all, entries: all.filter((e) => infos.has(e.key)), infos };
+  }
+
+  // El aspecto de una tarea concreta en un período del horario "sched": sus parámetros, según el aspecto del horario
+  // (null si no se ha personalizado: el período enseña solo el nombre y, a pantalla completa, el aspecto de su lista).
+  function periodEntries(sched, task) {
+    if (!sched || !sched.taskLayout) return null;
+    const list = listById(task.listId);
+    const infos = allParams(list.params);
+    const out = [];
+    for (const e of sched.taskLayout) {
+      if (e.key === "title") {
+        out.push({ id: "title", name: true, style: e.style, color: e.color });
+        continue;
+      }
+      const info = infos.find((p) => taskKeyOf(p) === e.key && p[task.kind]) || infos.find((p) => taskKeyOf(p) === e.key);
+      if (info) out.push({ id: info.id, style: e.style, color: e.color });
+    }
+    return out;
+  }
+
   // Las tareas de una lista, ordenadas como en su tarjeta (showDone: con las completadas).
   function tasksIn(list, showDone) {
     const items = list.kind === "linked" ? tasksOfLinked(list) : state.tasks.filter((x) => x.listId === list.id);
@@ -1396,25 +1474,39 @@
     return { pending, completed };
   }
 
-  // Las tareas de un período, en grupos: primero las de cada lista asignada (con el orden de esa lista) y después las sueltas,
-  // en orden alfabético (o al revés).
-  function eventGroups(ev) {
+  // Las tareas de un período en el día "date" (la repetición que se ve), en grupos: primero las de cada lista asignada (con el
+  // orden de esa lista) y después las sueltas, en orden alfabético (o al revés). Una tarea recurrente solo sale los días en que
+  // le toca (cada lunes, cada 3 días…), no el día que se mira; si su vencimiento ya pasó de ese día, ya está hecha para él.
+  function eventGroups(ev, date = ev.values.period.start.date) {
+    const today = todayString();
+    const dayView = (x) => {
+      const real = x.real || x;
+      if (real.kind !== "recurring" || !real.recurrence) return x;
+      if (!occursOn(real.recurrence, date)) return null;
+      if (real.done) return x; // terminada: ya no tiene más repeticiones
+      const due = dueOf(real);
+      const done = Boolean(due && due.date > date);
+      return done || date > today ? { ...x, real, done, locked: true } : x;
+    };
+    const forDay = (tasks) => {
+      const out = tasks.map(dayView).filter((x) => x && (ev.showCompleted || !x.done));
+      return [...out.filter((x) => !x.done), ...out.filter((x) => x.done)];
+    };
     const groups = [];
     const seen = new Set();
     for (const id of ev.listIds) {
       const list = state.lists.find((l) => l.id === id && l.kind !== "schedule");
       if (!list) continue;
       const { pending, completed } = tasksIn(list, ev.showCompleted);
-      const tasks = [...pending, ...completed].filter((x) => !seen.has((x.real || x).id));
+      const tasks = forDay([...pending, ...completed]).filter((x) => !seen.has((x.real || x).id));
       tasks.forEach((x) => seen.add((x.real || x).id));
       groups.push({ list, tasks });
     }
     const locale = I18n.current().locale;
     const label = (x) => nameOf(x, listById(x.listId).params);
-    const loose = ev.taskIds
-      .map((id) => state.tasks.find((x) => x.id === id))
-      .filter((x) => x && !seen.has(x.id) && (ev.showCompleted || !x.done))
-      .sort((a, b) => label(a).localeCompare(label(b), locale, { sensitivity: "base" }) * (ev.sort === "desc" ? -1 : 1));
+    const loose = forDay(ev.taskIds.map((id) => state.tasks.find((x) => x.id === id)).filter((x) => x && !seen.has(x.id))).sort(
+      (a, b) => label(a).localeCompare(label(b), locale, { sensitivity: "base" }) * (ev.sort === "desc" ? -1 : 1)
+    );
     if (loose.length) groups.push({ list: null, tasks: loose });
     return groups;
   }
@@ -1463,22 +1555,25 @@
   }
 
   // Tarea dentro de un período: se completa desde aquí y se completa en su lista.
-  function eventTask(task, ev) {
+  function eventTask(task, ev, sched) {
     const real = task.real || task;
     const name = nameOf(task, listById(task.listId).params);
-    const row = h("li", { class: `ev-task${task.done ? " is-completed" : ""}`, onclick: (event) => event.stopPropagation() });
+    const entries = periodEntries(sched, task);
+    const body = entries ? entryBlocks(task, listById(task.listId), new Map(allParams(listById(task.listId).params).map((p) => [p.id, p])), entries) : null;
+    const row = h("li", { class: `ev-task${task.done ? " is-completed" : ""}${body ? " has-body" : ""}`, onclick: (event) => event.stopPropagation() });
     row.append(
       h("input", {
         type: "checkbox",
         class: "check",
         checked: task.done === true,
+        disabled: task.locked === true,
         "aria-label": t("task.complete", { name }),
         onchange: (event) => {
           if (task.done && !event.target.checked) restoreTask(real);
           else if (!task.done && event.target.checked) completeTask(real, row, { showCompleted: ev.showCompleted });
         },
       }),
-      h("span", { class: "ev-task-name", text: name })
+      body ? h("div", { class: "ev-task-body" }, body) : h("span", { class: "ev-task-name", text: name })
     );
     return row;
   }
@@ -1507,7 +1602,7 @@
 
   function eventBlock(list, ev, seg, infos) {
     const real = ev.source || ev; // una repetición es el mismo período
-    const tasks = eventGroups(real).flatMap((g) => g.tasks);
+    const tasks = eventGroups(real, ev.values.period.start.date).flatMap((g) => g.tasks);
     const color = isColor(ev.values.color) ? ev.values.color : null;
     const style = [color ? `--ev:${color}` : null, seg ? `--s:${seg.from};--e:${seg.to};--lane:${seg.lane};--lanes:${seg.lanes}` : null].filter(Boolean).join(";");
     const block = h(
@@ -1527,7 +1622,7 @@
         },
       },
       entryBlocks(ev, list, infos),
-      tasks.length ? h("ul", { class: "ev-tasks" }, tasks.map((x) => eventTask(x, real))) : null
+      tasks.length ? h("ul", { class: "ev-tasks" }, tasks.map((x) => eventTask(x, real, list))) : null
     );
     if (seg && fitObserver) fitObserver.observe(block);
     return block;
@@ -1728,13 +1823,13 @@
     const list = state.lists.find((l) => l.id === ev.scheduleId);
     const meta = [periodText(ev.values.period)];
     if (ev.recurrence) meta.push(repeatSummary(ev.recurrence));
-    const groups = eventGroups(ev);
+    const groups = eventGroups(ev, expandedEventDate || ev.values.period.start.date);
     const sections = groups.map((g) =>
       h(
         "div",
         { class: "period-group" },
         g.list ? h("h3", { class: "completed-title", text: `${listName(g.list)} · ${g.tasks.length}` }) : null,
-        h("ul", { class: "list" }, g.tasks.map((x) => taskElement(x, g.list || listById(x.listId), false)))
+        h("ul", { class: "list" }, g.tasks.map((x) => taskElement(x, g.list || listById(x.listId), false, periodEntries(list, x))))
       )
     );
     const name = nameOf(ev, list.params);
@@ -2313,7 +2408,8 @@
     return h("div", { class: "date-row" }, date, time, clear);
   }
 
-  function recurrenceControl() {
+  // withEnd: se puede elegir hasta cuándo se repite (siempre, hasta una fecha o un número de veces); solo en las tareas.
+  function recurrenceControl(withEnd = false) {
     const rec = draft.recurrence;
     const host = h("div", { class: "recurrence" });
 
@@ -2372,7 +2468,51 @@
           })
         );
       }
-      host.replaceChildren(modes, detail);
+      let end = null;
+      if (withEnd) {
+        const kind = rec.end || "never";
+        let extra = null;
+        if (kind === "until") {
+          extra = h("div", { class: "repeat-row" }, h("span", { class: "repeat-label", text: t("repeat.end.until") }), datePicker({
+            value: rec.until || "",
+            label: t("repeat.end.until"),
+            placeholder: t("field.date"),
+            onChange: (x) => {
+              rec.until = x;
+              refreshTaskError();
+            },
+          }));
+        } else if (kind === "count") {
+          extra = h("div", { class: "repeat-row" }, h("span", { class: "repeat-label", text: t("repeat.end.times") }), h("input", {
+            class: "field narrow",
+            type: "number",
+            min: 1,
+            max: 999,
+            inputmode: "numeric",
+            value: rec.count || "",
+            "aria-label": t("repeat.end.times"),
+            oninput: (event) => {
+              rec.count = Number(event.target.value) || 0;
+              refreshTaskError();
+            },
+          }));
+        }
+        end = h("div", { class: "repeat-end" }, segmented({
+          label: t("repeat.end.label"),
+          options: [
+            { value: "never", label: t("repeat.end.never") },
+            { value: "until", label: t("repeat.end.untilOption") },
+            { value: "count", label: t("repeat.end.countOption") },
+          ],
+          value: kind,
+          onChange: (value) => {
+            rec.end = value;
+            render();
+            refreshTaskError();
+          },
+        }), extra);
+      }
+      host.replaceChildren(modes, detail, ...(end ? [end] : []));
     };
 
     render();
@@ -2587,7 +2727,7 @@
     } else if (info.type === "date") {
       group.append(label("div"), dateControl(info));
     } else if (info.type === "recurrence") {
-      group.append(label("div"), recurrenceControl());
+      group.append(label("div"), recurrenceControl(true));
     } else if (info.type === "period") {
       group.append(label("div"), periodControl());
     } else if (info.type === "color") {
@@ -2642,7 +2782,7 @@
       listId: list.id,
       kind: "once",
       values: { [refOf(list.params)]: title },
-      recurrence: { mode: "interval", every: 1, unit: "week", days: [] },
+      recurrence: { mode: "interval", every: 1, unit: "week", days: [], end: "never" },
       showErrors, // true: se abre ya señalando los parámetros obligatorios que faltan
     };
     $("task-dialog-list").textContent = listName(list);
@@ -2657,14 +2797,11 @@
       listId: task.listId,
       kind: task.kind,
       values: clone(task.values || {}),
-      recurrence: clone(
-        task.recurrence || {
-          mode: "interval",
-          every: 1,
-          unit: "week",
-          days: [],
-        }
-      ),
+      recurrence: (() => {
+        const rec = clone(task.recurrence || { mode: "interval", every: 1, unit: "week", days: [] });
+        rec.end = rec.count ? "count" : rec.until ? "until" : "never";
+        return rec;
+      })(),
       showErrors: false,
       editingTaskId: task.id,
     };
@@ -2798,6 +2935,11 @@
         recurrence = { mode: "interval", every: Math.floor(rec.every), unit: rec.unit, anchor: start };
       }
       recurrence.anchor = start;
+      if (rec.end === "until" && rec.until) recurrence.until = rec.until >= start ? rec.until : start; // hasta esa fecha (como mínimo, la primera)
+      if (rec.end === "count" && rec.count >= 1) {
+        recurrence.count = Math.min(999, Math.floor(rec.count));
+        recurrence.done = Math.min(rec.done || 0, recurrence.count - 1); // las ya hechas, sin pasarse del nuevo total
+      }
       values.date = { date: start, time: (values.date && values.date.time) || "" };
       task.recurrence = recurrence;
     }
@@ -3370,109 +3512,17 @@
     );
 
     const timeline = el("div", "about-timeline");
-    const releases = [
-      {
-        versionKey: "about.versions.v001.label",
-        dateKey: "about.versions.v001.date",
-        titleKey: "about.versions.v001.title",
-        bodyKey: "about.versions.v001.body",
-        openByDefault: false
-      },
-      {
-        versionKey: "about.versions.v002.label",
-        dateKey: "about.versions.v002.date",
-        titleKey: "about.versions.v002.title",
-        bodyKey: "about.versions.v002.body",
-        openByDefault: false
-      },
-      {
-        versionKey: "about.versions.v003.label",
-        dateKey: "about.versions.v003.date",
-        titleKey: "about.versions.v003.title",
-        bodyKey: "about.versions.v003.body",
-        openByDefault: false
-      },
-      {
-        versionKey: "about.versions.v004.label",
-        dateKey: "about.versions.v004.date",
-        titleKey: "about.versions.v004.title",
-        bodyKey: "about.versions.v004.body",
-        openByDefault: false
-      },
-      {
-        versionKey: "about.versions.v005.label",
-        dateKey: "about.versions.v005.date",
-        titleKey: "about.versions.v005.title",
-        bodyKey: "about.versions.v005.body",
-        openByDefault: false
-      },
-      {
-        versionKey: "about.versions.v006.label",
-        dateKey: "about.versions.v006.date",
-        titleKey: "about.versions.v006.title",
-        bodyKey: "about.versions.v006.body",
-        openByDefault: false
-      },
-      {
-        versionKey: "about.versions.v007.label",
-        dateKey: "about.versions.v007.date",
-        titleKey: "about.versions.v007.title",
-        bodyKey: "about.versions.v007.body",
-        openByDefault: false
-      },
-      {
-        versionKey: "about.versions.v008.label",
-        dateKey: "about.versions.v008.date",
-        titleKey: "about.versions.v008.title",
-        bodyKey: "about.versions.v008.body",
-        openByDefault: false
-      },
-      {
-        versionKey: "about.versions.v009.label",
-        dateKey: "about.versions.v009.date",
-        titleKey: "about.versions.v009.title",
-        bodyKey: "about.versions.v009.body",
-        openByDefault: false
-      },
-      {
-        versionKey: "about.versions.v010.label",
-        dateKey: "about.versions.v010.date",
-        titleKey: "about.versions.v010.title",
-        bodyKey: "about.versions.v010.body",
-        openByDefault: false
-      },
-      {
-        versionKey: "about.versions.v011.label",
-        dateKey: "about.versions.v011.date",
-        titleKey: "about.versions.v011.title",
-        bodyKey: "about.versions.v011.body",
-        openByDefault: false
-      },
-      {
-        versionKey: "about.versions.v012.label",
-        dateKey: "about.versions.v012.date",
-        titleKey: "about.versions.v012.title",
-        bodyKey: "about.versions.v012.body",
-        openByDefault: false
-      },
-      {
-        versionKey: "about.versions.v013.label",
-        dateKey: "about.versions.v013.date",
-        titleKey: "about.versions.v013.title",
-        bodyKey: "about.versions.v013.body",
-        openByDefault: true
-      },
-    ];
+    const text = (value) => (typeof value === "string" ? value : value[I18n.current().code] || value[LANGUAGES[0].code] || ""); // texto único o uno por idioma
 
-    releases.forEach(({ versionKey, dateKey, titleKey, bodyKey, openByDefault }) => {
+    CHANGELOG.forEach(({ version, date, title, body, open }) => { // las versiones están en changelog.js
       const entry = el("details", "about-timeline-item");
-      if (openByDefault) entry.open = true;
+      if (open) entry.open = true;
 
       const summary = el("summary", "about-timeline-summary");
       const headerRow = el("span", "about-timeline-header");
       headerRow.append(
-        el("strong", "about-timeline-version", t(versionKey)),
-        el("span", "about-timeline-date", t(dateKey))
+        el("strong", "about-timeline-version", text(version)),
+        el("span", "about-timeline-date", text(date))
       );
 
       // Aquí se crea y se añade el punto (<span class="about-timeline-dot"></span>)
@@ -3483,8 +3533,8 @@
 
       const content = el("div", "about-timeline-content");
       content.append(
-        el("h5", "about-timeline-title", t(titleKey)),
-        el("p", "about-text", t(bodyKey))
+        el("h5", "about-timeline-title", text(title)),
+        el("p", "about-text", text(body))
       );
 
       entry.append(summary, content);
@@ -3680,7 +3730,7 @@
      ------------------------------------------------------------------------ */
   let editingListId = null;
   let deleteArmed = false;
-  let listTab = "params"; // "source" (solo dependientes), "params", "layout", "sort" o "highlight"
+  let listTab = "params"; // "source" (solo dependientes), "params", "layout", "tasks" (solo horarios), "sort" o "highlight"
 
   function openListDialog(id, tab) {
     editingListId = id;
@@ -3932,40 +3982,69 @@
       "section",
       { class: "settings-section" },
       h("p", { class: "settings-hint", text: t("list.layout.hint") }),
-      entries.map((entry, i) => {
-        const info = paramById(list.params, entry.id);
-        const options = STYLES.filter((style) => !(style === "hidden" && info.locked)).map((style) => ({ value: style, label: t(`style.${style}`) }));
-        const arrow = (by, name, glyph) =>
-          (by < 0 ? i > 0 : i < entries.length - 1)
-            ? h("button", { class: "icon-btn small", type: "button", "aria-label": `${t(name)}: ${info.name}`, onclick: () => move(i, by) }, icon(glyph, 16))
-            : h("span");
-        return h(
+      layoutRows(entries, (entry) => paramById(list.params, entry.id), move, changed)
+    );
+  }
+
+  // Las filas del editor de aspecto: nombre, estilo, flechas para ordenar y color (si es una etiqueta de color).
+  function layoutRows(entries, infoOf, move, changed) {
+    return entries.map((entry, i) => {
+      const info = infoOf(entry);
+      const options = STYLES.filter((style) => !(style === "hidden" && info.locked)).map((style) => ({ value: style, label: t(`style.${style}`) }));
+      const arrow = (by, name, glyph) =>
+        (by < 0 ? i > 0 : i < entries.length - 1)
+          ? h("button", { class: "icon-btn small", type: "button", "aria-label": `${t(name)}: ${info.name}`, onclick: () => move(i, by) }, icon(glyph, 16))
+          : h("span");
+      return h(
+        "div",
+        { class: "layout-row" },
+        h(
           "div",
-          { class: "layout-row" },
-          h(
-            "div",
-            { class: "layout-head" },
-            h("span", { class: "layout-name", text: info.name }),
-            dropdown({
-              value: entry.style,
-              label: `${t("layout.style")}: ${info.name}`,
-              options,
-              onChange: (style) => {
-                entry.style = style;
-                changed();
-              },
-            }),
-            arrow(-1, "layout.up", "up"),
-            arrow(1, "layout.down", "chevronDown")
-          ),
-          entry.style === "badge" && info.type !== "select" // en las listas desplegables el color lo da cada opción
-            ? colorPicker(entry.color, (color) => {
-              entry.color = color;
+          { class: "layout-head" },
+          h("span", { class: "layout-name", text: info.name }),
+          dropdown({
+            value: entry.style,
+            label: `${t("layout.style")}: ${info.name}`,
+            options,
+            onChange: (style) => {
+              entry.style = style;
               changed();
-            })
-            : null
-        );
-      })
+            },
+          }),
+          arrow(-1, "layout.up", "up"),
+          arrow(1, "layout.down", "chevronDown")
+        ),
+        entry.style === "badge" && info.type !== "select" // en las listas desplegables el color lo da cada opción
+          ? colorPicker(entry.color, (color) => {
+            entry.color = color;
+            changed();
+          })
+          : null
+      );
+    });
+  }
+
+  // Aspecto de las tareas dentro de los períodos de un horario (pestaña "Tareas"). Hasta que se cambia algo, el período
+  // enseña solo el nombre de cada tarea y, a pantalla completa, el aspecto de su lista.
+  function taskLayoutSection(list) {
+    const { all, entries, infos } = taskLayoutOf(list);
+    const changed = () => {
+      list.taskLayout = all;
+      saveState();
+      renderGrid();
+      renderListDialog();
+    };
+    const move = (index, by) => {
+      const a = all.indexOf(entries[index]);
+      const b = all.indexOf(entries[index + by]);
+      [all[a], all[b]] = [all[b], all[a]];
+      changed();
+    };
+    return h(
+      "section",
+      { class: "settings-section" },
+      h("p", { class: "settings-hint", text: t("list.tasks.hint") }),
+      layoutRows(entries, (entry) => infos.get(entry.key), move, changed)
     );
   }
 
@@ -4295,6 +4374,7 @@
     const schedule = list.kind === "schedule"; // sin orden ni resaltado: los períodos se colocan por su hora
     listScope.event = schedule;
     if (schedule && (listTab === "sort" || listTab === "highlight")) listTab = "params";
+    if (!schedule && listTab === "tasks") listTab = "params";
     if (!linked && listTab === "source") listTab = "params";
     if (linked && listTab === "params") listTab = "source"; // una dependiente no tiene parámetros propios
     const tabs = segmented({
@@ -4302,7 +4382,7 @@
       options: [
         linked ? { value: "source", label: t("list.tab.source") } : { value: "params", label: t("list.tab.params") },
         { value: "layout", label: t("list.tab.layout") },
-        ...(schedule ? [] : [{ value: "sort", label: t("list.tab.sort") }, { value: "highlight", label: t("list.tab.highlight") }]),
+        ...(schedule ? [{ value: "tasks", label: t("list.tab.tasks") }] : [{ value: "sort", label: t("list.tab.sort") }, { value: "highlight", label: t("list.tab.highlight") }]),
       ],
       value: listTab,
       onChange: (tab) => {
@@ -4317,6 +4397,8 @@
         ? sourceSection(list)
         : listTab === "layout"
         ? layoutSection(list)
+        : listTab === "tasks"
+        ? taskLayoutSection(list)
         : listTab === "sort"
           ? sortSection(list)
           : listTab === "highlight"

@@ -134,6 +134,14 @@ const TRANSLATIONS = {
   "repeat.mode.interval": { es: "Cada cierto tiempo", ca: "Cada cert temps", en: "Every so often", de: "In Abständen" },
   "repeat.mode.weekdays": { es: "Días de la semana", ca: "Dies de la setmana", en: "Weekdays", de: "Wochentage" },
   "repeat.every": { es: "Cada", ca: "Cada", en: "Every", de: "Alle" },
+  "repeat.end.label": { es: "Hasta cuándo se repite", ca: "Fins quan es repeteix", en: "Repeat until", de: "Wiederholen bis" },
+  "repeat.end.never": { es: "Para siempre", ca: "Per sempre", en: "Forever", de: "Für immer" },
+  "repeat.end.untilOption": { es: "Hasta una fecha", ca: "Fins a una data", en: "Until a date", de: "Bis zu einem Datum" },
+  "repeat.end.countOption": { es: "Un número de veces", ca: "Un nombre de vegades", en: "A number of times", de: "Eine Anzahl" },
+  "repeat.end.until": { es: "Hasta el", ca: "Fins al", en: "Until", de: "Bis" },
+  "repeat.end.times": { es: "Repeticiones", ca: "Repeticions", en: "Repetitions", de: "Wiederholungen" },
+  "repeat.end.summary.until": { es: "hasta el {date}", ca: "fins al {date}", en: "until {date}", de: "bis {date}" },
+  "repeat.end.summary.count": { es: "{done} de {count} veces", ca: "{done} de {count} vegades", en: "{done} of {count} times", de: "{done} von {count} Mal" },
   "repeat.unit.day.one": { es: "día", ca: "dia", en: "day", de: "Tag" },
   "repeat.unit.day.other": { es: "días", ca: "dies", en: "days", de: "Tage" },
   "repeat.unit.week.one": { es: "semana", ca: "setmana", en: "week", de: "Woche" },
@@ -251,6 +259,7 @@ const TRANSLATIONS = {
   "list.tabs": { es: "Apartados de la lista", ca: "Apartats de la llista", en: "List sections", de: "Abschnitte der Liste" },
   "list.tab.params": { es: "Parámetros", ca: "Paràmetres", en: "Parameters", de: "Parameter" },
   "list.tab.layout": { es: "Aspecto", ca: "Aspecte", en: "Look", de: "Darstellung" },
+  "list.tab.tasks": { es: "Tareas", ca: "Tasques", en: "Tasks", de: "Aufgaben" },
   "param.source": { es: "Lista", ca: "Llista", en: "List", de: "Liste" },
   "list.tab.sort": { es: "Orden", ca: "Ordre", en: "Order", de: "Reihenfolge" },
   "list.kind.own": { es: "Lista de tareas independiente", ca: "Llista de tasques independent", en: "Independent task list", de: "Unabhängige Aufgabenliste" },
@@ -329,6 +338,12 @@ const TRANSLATIONS = {
     ca: "Tria com es veu cada paràmetre a la llista i en quin ordre apareix.",
     en: "Choose how each parameter looks in the list and the order it appears in.",
     de: "Lege fest, wie jeder Parameter in der Liste aussieht und in welcher Reihenfolge er erscheint.",
+  },
+  "list.tasks.hint": {
+    es: "Elige qué parámetros se ven en las tareas de los períodos, cómo y en qué orden. Mientras no lo cambies, el período muestra solo el nombre y, a pantalla completa, cada tarea conserva el aspecto de su lista.",
+    ca: "Tria quins paràmetres es veuen a les tasques dels períodes, com i en quin ordre. Mentre no ho canviïs, el període mostra només el nom i, a pantalla completa, cada tasca conserva l'aspecte de la seva llista.",
+    en: "Choose which parameters show in the tasks of periods, how, and in what order. Until you change it, a period shows only the name and, full screen, each task keeps its list's look.",
+    de: "Lege fest, welche Parameter bei den Aufgaben eines Zeitraums erscheinen, wie und in welcher Reihenfolge. Solange du nichts änderst, zeigt der Zeitraum nur den Namen und im Vollbild behält jede Aufgabe das Aussehen ihrer Liste.",
   },
   "layout.style": { es: "Cómo se ve", ca: "Com es veu", en: "Appearance", de: "Darstellung" },
   "style.title": { es: "Título", ca: "Títol", en: "Title", de: "Titel" },
@@ -545,326 +560,6 @@ const TRANSLATIONS = {
     de: "Vollständiges Änderungsprotokoll für alle Flucti-Versionen"
   },
 
-  "about.versions.v001.label": {
-    es: "v.0.1.0-alpha",
-    ca: "v.0.1.0-alpha",
-    en: "v.0.1.0-alpha",
-    de: "v.0.1.0-alpha"
-  },
-  "about.versions.v001.date": {
-    es: "02/11/2026",
-    ca: "02/11/2026",
-    en: "02/11/2026",
-    de: "02/11/2026"
-  },
-  "about.versions.v001.title": {
-    es: "Primera versión",
-    ca: "Primera versió",
-    en: "First version",
-    de: "Erste Version"
-  },
-  "about.versions.v001.body": {
-    es: "La primera versión del proyecto, con la hora, un fondo que cambia de color según la hora, un mensaje de saludo y una lista para poder agregar y completar tareas, únicamente con un campo de texto.",
-    ca: "La primera versió del projecte, amb l'hora, un fons que canvia de color segons l'hora, un missatge de salutació i una llista per poder afegir i completar tasques, únicament amb un camp de text.",
-    en: "The first version of the project, with the time, a background that changes color according to the time, a greeting message and a list to add and complete tasks, only with a text field.",
-    de: "Die erste Version des Projekts, mit der Uhrzeit, einem Hintergrund, der sich entsprechend der Uhrzeit färbt, einer Begrüßungsnachricht und einer Liste zum Hinzufügen und Abschließen von Aufgaben, nur mit einem Textfeld."
-  },
-
-  "about.versions.v002.label": {
-    es: "v.0.1.1-beta",
-    ca: "v.0.1.1-beta",
-    en: "v.0.1.1-beta",
-    de: "v.0.1.1-beta"
-  },
-  "about.versions.v002.date": {
-    es: "02/11/2026",
-    ca: "02/11/2026",
-    en: "02/11/2026",
-    de: "02/11/2026"
-  },
-  "about.versions.v002.title": {
-    es: "Meteorología avanzada, dinámica y exacta",
-    ca: "Meteorologia avançada, dinàmica i exacta",
-    en: "Advanced, dynamic and accurate weather",
-    de: "Fortgeschritten, dynamisch und präzise Wetter"
-  },
-  "about.versions.v002.body": {
-    es: "En esta versión el fondo cambia según la meteorología del lugar donde se encuentra el usuario, con muchas opciones (lluvia, nieve, tormenta, sol, nubes...). Además, las horas de sol se adaptan según la localización del usuario y hay diversas tonalidades del cielo.",
-    ca: "En aquesta versió el fons canvia segons la meteorologia del lloc on es troba l'usuari, amb moltes opcions (pluja, neu, tempesta, sol, núvols...). A més, les hores de sol s'adapten segons la localització de l'usuari i hi ha diverses tonalitats del cel.",
-    en: "In this version, the background changes according to the weather conditions of the location where the user is found, with many options (rain, snow, storm, sun, clouds...). Additionally, the hours of sunlight adapt according to the user's location and there are various sky tones.",
-    de: "In dieser Version ändert sich der Hintergrund entsprechend den Wetterbedingungen des Ortes, an dem sich der Benutzer befindet, mit vielen Optionen (Regen, Schnee, Sturm, Sonne, Wolken...). Darüber hinaus passen die Sonnenstunden sich entsprechend der Standortbestimmung des Benutzers an und es gibt verschiedene Himmelsfarben."
-  },
-
-  "about.versions.v003.label": {
-    es: "v.0.1.2-beta",
-    ca: "v.0.1.2-beta",
-    en: "v.0.1.2-beta",
-    de: "v.0.1.2-beta"
-  },
-  "about.versions.v003.date": {
-    es: "06/11/2026",
-    ca: "06/11/2026",
-    en: "06/11/2026",
-    de: "06/11/2026"
-  },
-  "about.versions.v003.title": {
-    es: "¡Idiomas!",
-    ca: "Idiomes!",
-    en: "Languages!",
-    de: "Sprachen!"
-  },
-  "about.versions.v003.body": {
-    es: "Se ha añadido la posibilidad de cambiar el idioma de la aplicación. Además, hay el botón del menú, y se ha mejorado el color del fondo según la hora del día.",
-    ca: "S'ha afegit la possibilitat de canviar l'idioma de l'aplicació. A més, hi ha el botó del menú, i s'ha millorat el color del fons segons l'hora del dia.",
-    en: "The ability to change the application language has been added. Additionally, there is a menu button, and the background color has been improved according to the time of day.",
-    de: "Die Möglichkeit, die Sprache der Anwendung zu ändern, wurde hinzugefügt. Außerdem gibt es eine Menütaste, und die Hintergrundfarbe wurde entsprechend der Tageszeit verbessert."
-  },
-
-  "about.versions.v004.label": {
-    es: "v.0.1.3-beta",
-    ca: "v.0.1.3-beta",
-    en: "v.0.1.3-beta",
-    de: "v.0.1.3-beta"
-  },
-  "about.versions.v004.date": {
-    es: "15/11/2026",
-    ca: "15/11/2026",
-    en: "15/11/2026",
-    de: "15/11/2026"
-  },
-  "about.versions.v004.title": {
-    es: "Tareas con parámetros",
-    ca: "Tasques amb paràmetres",
-    en: "Tasks with parameters",
-    de: "Aufgaben mit Parametern"
-  },
-  "about.versions.v004.body": {
-    es: "Ahora las tareas tienen parámetros. También puedes crear listas con configuraciones diferentes. Las tareas se ordenan automáticamente según sus parámetros. También puedes crear tareas recurrentes, que se repitan cada cierto tiempo.",
-    ca: "Ara les tasques tenen paràmetres. També pots crear llistes amb configuracions diferents. Les tasques s'ordenen automàticament segons els seus paràmetres. També pots crear tasques recurrents, que es repeteixin cada cert temps.",
-    en: "Now tasks have parameters. You can also create lists with different configurations. Tasks are automatically sorted according to their parameters. You can also create recurring tasks that repeat every so often.",
-    de: "Die Möglichkeit, die Sprache der Anwendung zu ändern, wurde hinzugefügt. Außerdem gibt es eine Menütaste, und die Hintergrundfarbe wurde entsprechend der Tageszeit verbessert."
-  },
-
-  "about.versions.v005.label": {
-    es: "v.0.1.4-beta",
-    ca: "v.0.1.4-beta",
-    en: "v.0.1.4-beta",
-    de: "v.0.1.4-beta"
-  },
-  "about.versions.v005.date": {
-    es: "19/11/2026",
-    ca: "19/11/2026",
-    en: "19/11/2026",
-    de: "19/11/2026"
-  },
-  "about.versions.v005.title": {
-    es: "Mejora de estilo y correción de errores",
-    ca: "Millora d'estil i correcció d'errors",
-    en: "Style improvement and error correction",
-    de: "Stilverbesserung und Fehlerkorrektur"
-  },
-  "about.versions.v005.body": {
-    es: "Se ha mejorado el estilo de la aplicación y se han corregido errores menores. Además, se ha añadido la sección 'sobre Flucti' con información sobre la aplicación y sus créditos.",
-    ca: "S'ha millorat l'estil de l'aplicació i s'han corregit errors menors. A més, s'ha afegit la secció 'sobre Flucti' amb informació sobre l'aplicació i els seus crèdits.",
-    en: "The app's style has been improved and minor errors have been fixed. Additionally, the 'About Flucti' section has been added with information about the application and its credits.",
-    de: "Der Stil der Anwendung wurde verbessert und kleinere Fehler wurden behoben. Zudem wurde der Abschnitt 'Über Flucti' hinzugefügt, der Informationen über die Anwendung und ihre Urheber enthält."
-  },
-
-  "about.versions.v006.label": {
-    es: "v.0.1.5-beta",
-    ca: "v.0.1.5-beta",
-    en: "v.0.1.5-beta",
-    de: "v.0.1.5-beta"
-  },
-  "about.versions.v006.date": {
-    es: "20/11/2026",
-    ca: "20/11/2026",
-    en: "20/11/2026",
-    de: "20/11/2026"
-  },
-  "about.versions.v006.title": {
-    es: "Parámetros personalizados por lista y mejora de su visualización",
-    ca: "Paràmetres personalitzats per llista i millora de la seva visualització",
-    en: "Custom parameters per list and improvement of their visualization",
-    de: "Benutzerdefinierte Parameter je Liste und Verbesserung ihrer Darstellung"
-  },
-  "about.versions.v006.body": {
-    es: "Ahora, cada lista puede tener sus propios parámetros personalizados y se ha mejorado la visualización de los mismos en la interfaz de usuario.",
-    ca: "Ara, cada llista pot tenir els seus propis paràmetres personalitzats i s'ha millorat la visualització dels mateixos a la interfície d'usuari.",
-    en: "Now, each list can have its own custom parameters and the visualization of these has been improved in the user interface.",
-    de: "Jetzt kann jede Liste ihre eigenen benutzerdefinierten Parameter haben und die Darstellung dieser wurde in der Benutzeroberfläche verbessert."
-  },
-
-  "about.versions.v007.label": {
-    es: "v.0.1.6-beta",
-    ca: "v.0.1.6-beta",
-    en: "v.0.1.6-beta",
-    de: "v.0.1.6-beta"
-  },
-  "about.versions.v007.date": {
-    es: "21/11/2026",
-    ca: "21/11/2026",
-    en: "21/11/2026",
-    de: "21/11/2026"
-  },
-  "about.versions.v007.title": {
-    es: "Movimiento de listas, resaltado de tareas y corrección de estilo y errores",
-    ca: "Moviment de llistes, ressaltat de tasques i correcció d'estil i errors",
-    en: "Moving lists, highlighting tasks, and style and error correction",
-    de: "Verschieben von Listen, Hervorheben von Aufgaben und Stil- und Fehlerkorrektur"
-  },
-  "about.versions.v007.body": {
-    es: "Ahora puedes mover libremente las listas por el menú principal y resaltar tareas en específico. También se han realizado mejoras en el estilo de la aplicación y se han corregido errores menores.",
-    ca: "Ara pots moure lliurement les llistes pel menú principal i ressaltar tasques en específic. També s'han realitzat millores en l'estil de l'aplicació i s'han corregit errors menors.",
-    en: "You can now move lists freely through the main menu and highlight specific tasks. Additionally, improvements have been made to the application's style and minor errors have been corrected.",
-    de: "Jetzt kannst du Listen frei durch das Hauptmenü verschieben und bestimmte Aufgaben hervorheben. Außerdem wurden Verbesserungen am Stil der Anwendung vorgenommen und kleinere Fehler behoben."
-  },
-
-  "about.versions.v008.label": {
-    es: "v.0.2.0-beta",
-    ca: "v.0.2.0-beta",
-    en: "v.0.2.0-beta",
-    de: "v.0.2.0-beta"
-  },
-  "about.versions.v008.date": {
-    es: "24/11/2026",
-    ca: "24/11/2026",
-    en: "24/11/2026",
-    de: "24/11/2026"
-  },
-  "about.versions.v008.title": {
-    es: "Listas dependientes, más parámetros, y mejora visual general",
-    ca: "Llistes dependents, més paràmetres, i millora visual general",
-    en: "Dependent lists, more parameters, and general visual improvement",
-    de: "Abhängige Listen, mehr Parameter und allgemeine visuelle Verbesserung"
-  },
-  "about.versions.v008.body": {
-    es: "Esta es una actualización que trae cambios importantes. Introduce el concepto de listas dependientes y permite más parámetros personalizados, como lista de procedencia, requisitos en grupos así cómo la agrupación de los parámetros en grupos paramétricos y parámetro referente. Además, se ha mejorado la visualización de la aplicación en general, y se han solucionado inumerables errores menores.",
-    ca: "Aquesta és una actualització que porta canvis importants. Introduïx el concepte de llistes dependents i permet més paràmetres personalitzats, com llista de procedència, requisits en grups així com l'agrupació dels paràmetres en grups paramètrics i paràmetre referent. A més, s'ha millorat la visualització de l'aplicació en general, i s'han solucionat innombrables errors menors.",
-    en: "This is an update that brings important changes. It introduces the concept of dependent lists and allows for more customized parameters, such as source lists, requirements in groups, as well as the grouping of parameters into parametric groups and reference parameters. Additionally, the visualization of the application has been improved in general, and numerous minor errors have been fixed.",
-    de: "Dies ist ein Update, das wichtige Änderungen mit sich bringt. Es führt das Konzept abhängiger Listen ein und ermöglicht mehr benutzerdefinierte Parameter, wie z.B. Quelllisten, Anforderungen in Gruppen sowie die Gruppierung der Parameter in parametrischen Gruppen und Bezugspunkte. Darüber hinaus wurde die Darstellung der Anwendung im Allgemeinen verbessert, und zahlreiche kleinere Fehler wurden behoben."
-  },
-  "about.versions.v009.label": {
-    es: "v.0.2.1-beta",
-    ca: "v.0.2.1-beta",
-    en: "v.0.2.1-beta",
-    de: "v.0.2.1-beta"
-  },
-  "about.versions.v009.date": {
-    es: "06/12/2026",
-    ca: "06/12/2026",
-    en: "06/12/2026",
-    de: "06/12/2026"
-  },
-  "about.versions.v009.title": {
-    es: "Migración de los datos",
-    ca: "Migració de les dades",
-    en: "Data migration",
-    de: "Datenmigration"
-  },
-  "about.versions.v009.body": {
-    es: "Se han añadido dos botones en la configuración, que te permiten importar y exportar tus datos de Flucti. Esto es útil para hacer copias de seguridad o para migrar tus datos a otro dispositivo o navegador.",
-    ca: "S'han afegit dos botons a la configuració, que et permeten importar i exportar les teves dades de Flucti. Això és útil per fer còpies de seguretat o per migrar les teves dades a un altre dispositiu o navegador.",
-    en: "Two buttons have been added to the settings, allowing you to import and export your Flucti data. This is useful for creating backups or migrating your data to another device or browser.",
-    de: "Zwei Schaltflächen wurden zur Konfiguration hinzugefügt, mit denen Sie Ihre Flucti-Daten importieren und exportieren können. Dies ist nützlich für das Erstellen von Sicherungskopien oder das Migrieren Ihrer Daten auf ein anderes Gerät oder Browser."
-  },
-  "about.versions.v010.label": {
-    es: "v.0.3.0-beta",
-    ca: "v.0.3.0-beta",
-    en: "v.0.3.0-beta",
-    de: "v.0.3.0-beta"
-  },
-  "about.versions.v010.date": {
-    es: "12/12/2026",
-    ca: "12/12/2026",
-    en: "12/12/2026",
-    de: "12/12/2026"
-  },
-  "about.versions.v010.title": {
-    es: "Horarios",
-    ca: "Horaris",
-    en: "Schedules",
-    de: "Zeitpläne"
-  },
-  "about.versions.v010.body": {
-    es: "Nuevo bloque «Horario»: un calendario por días y horas, parecido al de Google Calendar, donde creas períodos con inicio y final (o de todo el día), título, color y los parámetros que quieras. Ves 1 día en pantallas pequeñas y 7 en grandes, o la cantidad fija que elijas. Cada tarea tiene ahora un botón para añadirla a un horario, y al completarla desde allí también se completa en su lista.",
-    ca: "Nou bloc «Horari»: un calendari per dies i hores, semblant al de Google Calendar, on crees períodes amb inici i final (o de tot el dia), títol, color i els paràmetres que vulguis. Veus 1 dia en pantalles petites i 7 en grans, o la quantitat fixa que triïs. Cada tasca té ara un botó per afegir-la a un horari, i en completar-la des d'allà també es completa a la seva llista.",
-    en: "New “Schedule” block: a calendar by days and hours, similar to Google Calendar, where you create periods with a start and end (or all day), a title, a colour and any parameters you want. You see 1 day on small screens and 7 on large ones, or a fixed number of your choice. Every task now has a button to add it to a schedule, and completing it from there also completes it in its list.",
-    de: "Neuer Block „Zeitplan“: ein Kalender nach Tagen und Stunden, ähnlich wie Google Kalender, in dem du Zeiträume mit Beginn und Ende (oder ganztägig), Titel, Farbe und beliebigen Parametern anlegst. Auf kleinen Bildschirmen siehst du 1 Tag, auf großen 7 oder eine feste Anzahl nach Wahl. Jede Aufgabe hat jetzt eine Schaltfläche, um sie einem Zeitplan hinzuzufügen; wird sie dort erledigt, ist sie auch in ihrer Liste erledigt."
-  },
-  "about.versions.v011.label": {
-    es: "v.0.3.1-beta",
-    ca: "v.0.3.1-beta",
-    en: "v.0.3.1-beta",
-    de: "v.0.3.1-beta"
-  },
-  "about.versions.v011.date": {
-    es: "12/12/2026",
-    ca: "12/12/2026",
-    en: "12/12/2026",
-    de: "12/12/2026"
-  },
-  "about.versions.v011.title": {
-    es: "Confirmar al eliminar",
-    ca: "Confirmar a l'eliminar",
-    en: "Confirm before deleting",
-    de: "Bestätigung vor dem Löschen"
-  },
-  "about.versions.v011.body": {
-    es: "Al eliminar una tarea o un período aparece una ventana en el centro de la pantalla para confirmar. En un período recurrente puedes elegir si eliminar solo el de ese día, ese día y los siguientes, o todos.",
-    ca: "En eliminar una tasca o un període apareix una finestra al mig de la pantalla per confirmar. En un període recurrent pots triar si eliminar només el d'aquell dia, aquell dia i els següents, o tots.",
-    en: "When deleting a task or a period, a window appears in the center of the screen to confirm. In a recurring period, you can choose whether to delete only that day, that day and the following days, or all.",
-    de: "Beim Löschen einer Aufgabe oder eines Zeitraums erscheint ein Fenster in der Mitte des Bildschirms zur Bestätigung. Bei einem wiederkehrenden Zeitraum kannst du wählen, ob nur dieser Tag, dieser Tag und die folgenden Tage oder alle gelöscht werden sollen."
-  },
-  "about.versions.v012.label": {
-    es: "v.0.3.2-beta",
-    ca: "v.0.3.2-beta",
-    en: "v.0.3.2-beta",
-    de: "v.0.3.2-beta"
-  },
-  "about.versions.v012.date": {
-    es: "13/12/2026",
-    ca: "13/12/2026",
-    en: "13/12/2026",
-    de: "13/12/2026"
-  },
-  "about.versions.v012.title": {
-    es: "Fijación, fechas y orden de las listas",
-    ca: "Fixació, dates i ordre de les llistes",
-    en: "Fixation, dates and order of lists",
-    de: "Fixierung, Daten und Reihenfolge von Listen"
-  },
-  "about.versions.v012.body": {
-    es: "Ahora se pueden fijar los bloques en el menú, para impedir su movimiento automático. También se han mejorado las opciones para ordenar según la lista de procedencia y para ordenar según la fecha.",
-    ca: "Ara es poden fixar els blocs en el menú, per impedir el seu moviment automàtic. També s'han millorat les opcions per ordenar segons la llista de procedència i per ordenar segons la data.",
-    en: "Now you can pin blocks in the menu to prevent their automatic movement. Also, the options for sorting by source list and by date have been improved.",
-    de: "Jetzt können Blöcke im Menü fixiert werden, um ihren automatischen Bewegung zu verhindern. Auch die Optionen zum Sortieren nach Quellliste und nach Datum wurden verbessert."
-  },
-  "about.versions.v013.label": {
-    es: "v.0.3.3-beta",
-    ca: "v.0.3.3-beta",
-    en: "v.0.3.3-beta",
-    de: "v.0.3.3-beta"
-  },
-  "about.versions.v013.date": {
-    es: "13/12/2026",
-    ca: "13/12/2026",
-    en: "13/12/2026",
-    de: "13/12/2026"
-  },
-  "about.versions.v013.title": {
-    es: "Tamaño real de los periodos y poder añadir tareas a un único periodo",
-    ca: "Mida real dels períodes i poder afegir tasques a un únic període",
-    en: "Real size of periods and ability to add tasks to a single period",
-    de: "Reale Größe von Zeiträumen und Möglichkeit, Aufgaben zu einem einzelnen Zeitraum hinzuzufügen"
-  },
-  "about.versions.v013.body": {
-    es: "Ahora los periodos tienen el tamaño real y se pueden añadir tareas o listas a un único periodo recurrente",
-    ca: "Ara els períodes tenen la mida real i es poden afegir tasques o llistes a un únic període recurrent",
-    en: "Now periods have their real size and you can add tasks or lists to a single recurring period",
-    de: "Jetzt haben Zeiträume ihre reale Größe und Sie können Aufgaben oder Listen zu einem einzelnen wiederkehrenden Zeitraum hinzufügen"
-  },
-
   "list.kind.schedule": { es: "Horario", ca: "Horari", en: "Schedule", de: "Zeitplan" },
   "list.kind.schedule.hint": { es: "Un calendario por días y horas donde colocar períodos y tareas.", ca: "Un calendari per dies i hores on col·locar períodes i tasques.", en: "A calendar by days and hours where you place periods and tasks.", de: "Ein Kalender nach Tagen und Stunden für Zeiträume und Aufgaben." },
   "list.kind.schedule.short": { es: "horario", ca: "horari", en: "schedule", de: "Zeitplan" },
@@ -962,8 +657,6 @@ const TRANSLATIONS = {
     en: "If your browser blocks location access or you open the file directly, Flucti defaults to Igualada.",
     de: "Wenn der Browser den Standort blockiert oder die Datei direkt geöffnet wird, verwendet Flucti standardmäßig Igualada."
   }
-
-
 
 };
 
