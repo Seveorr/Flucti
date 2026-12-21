@@ -1638,7 +1638,7 @@
           }
         },
       },
-      entryBlocks(ev, list, infos),
+      entryBlocks(ev, list, infos, !seg && ev.values.period.allDay && ev.values.period.start.date === ev.values.period.end.date ? layoutOf(list).filter((e) => e.id !== "period") : null), // en la fila de arriba ya se entiende que es de todo el día
       foldable
         ? h("button", {
           class: `ev-fold${unfolded ? " is-open" : ""}`,
@@ -1916,12 +1916,13 @@
 
   // Al dibujar (o recolocar) los horarios, cada uno vuelve a donde estaba; la primera vez se ve desde una hora antes de ahora.
   function restoreSchedScroll() {
+    const fullOpen = !fullView.hidden;
     for (const el of document.querySelectorAll(".sched-scroll")) {
       const card = el.closest("[data-list]");
       if (!card || !el.scrollHeight) continue;
       const saved = schedScroll.get(card.dataset.list);
       el.scrollTop = (saved ?? Math.min(16, Math.max(0, Flucti.now().getHours() - 1)) / 24) * el.scrollHeight;
-      const line = showNow === card.dataset.list && el.querySelector(".sched-now");
+      const line = showNow === card.dataset.list && (!fullOpen || fullView.contains(el)) && el.querySelector(".sched-now"); // con la vista ampliada abierta, solo ella
       if (line) {
         // la línea de la hora actual, en el centro de lo que se ve (a pantalla completa se desplaza la página)
         const inside = el.scrollHeight > el.clientHeight + 1;

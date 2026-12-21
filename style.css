@@ -2641,6 +2641,7 @@ body.is-resizing {
 
 .sched-goto .popover {
   left: 50%;
+  min-width: 0; /* sin esto copiaba el ancho de la barra, enorme a pantalla completa */
   margin-left: -8.5rem;
 }
 

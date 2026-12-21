@@ -280,6 +280,23 @@ const CHANGELOG = [
             en: "The readme is now available in 4 languages: Spanish, Catalan, English, and German.",
             de: "Die readme ist jetzt in 4 Sprachen verfügbar: Spanisch, Katalanisch, Englisch und Deutsch.",
         },
+        open: false,
+    },
+    {
+        version: "v.0.3.7-beta",
+        date: "21/12/2026",
+        title: {
+            es: "Mejoras en el estilo del calendario ampliado en los horarios",
+            ca: "Millores a l'estil del calendari ampliat al horaris",
+            en: "Improvements to the style of the expanded calendar in the schedules",
+            de: "Verbesserungen an der Gestaltung des erweiterten Kalenders in den Zeitplänen",
+        },
+        body: {
+            es: "Se han realizado mejoras en el estilo del calendario ampliado en los horarios. Además, las tareas de todo el día ocupan menos espacio en el horario.",
+            ca: "S'han realitzat millores a l'estil del calendari ampliat al horaris. A més, les tasques de tot el dia ocupen menys espai a l'horari.",
+            en: "Improvements have been made to the style of the expanded calendar in the schedules. Additionally, all-day tasks now occupy less space in the schedule.",
+            de: "Verbesserungen an der Gestaltung des erweiterten Kalenders in den Zeitplänen wurden vorgenommen. Darüber hinaus belegen die ganztägigen Aufgaben nun weniger Platz im Zeitplan.",
+        },
         open: true,
     },
 ];
