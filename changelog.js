@@ -263,6 +263,23 @@ const CHANGELOG = [
             en: "You can now configure exactly how much the arrows and double arrows advance or retreat in the schedules. Additionally, you can also configure how many days are displayed in the menu view and the expanded view, independently. The space has also been optimized.",
             de: "Du kannst jetzt genau konfigurieren, wie viel die Pfeile und Doppelpfeile in den Zeitplänen voranschreiten oder rückwärts gehen. Darüber hinaus kannst du auch konfigurieren, wie viele Tage in der Menüansicht und in der erweiterten Ansicht angezeigt werden, unabhängig voneinander. Der Platz wurde ebenfalls optimiert.",
         },
+        open: false,
+    },
+    {
+        version: "v.0.3.6-beta",
+        date: "21/12/2026",
+        title: {
+            es: "4 idiomas en el readme",
+            ca: "4 idiomes en el readme",
+            en: "4 languages in the readme",
+            de: "4 Sprachen in der readme",
+        },
+        body: {
+            es: "El readme ya está disponible en 4 idiomas: español, catalán, inglés y alemán.",
+            ca: "El readme ja està disponible en 4 idiomes: català, anglès, alemany i espanyol.",
+            en: "The readme is now available in 4 languages: Spanish, Catalan, English, and German.",
+            de: "Die readme ist jetzt in 4 Sprachen verfügbar: Spanisch, Katalanisch, Englisch und Deutsch.",
+        },
         open: true,
     },
 ];
