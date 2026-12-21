@@ -246,6 +246,23 @@ const CHANGELOG = [
             en: "When deleting a task or a period, a window appears in the center of the screen to confirm. In a recurring period, you can choose whether to delete only that day, that day and the following days, or all.",
             de: "Beim Löschen einer Aufgabe oder eines Zeitraums erscheint ein Fenster in der Mitte des Bildschirms zur Bestätigung. Bei einem wiederkehrenden Zeitraum kannst du wählen, ob nur dieser Tag, dieser Tag und die folgenden Tage oder alle gelöscht werden sollen.",
         },
+        open: false,
+    },
+    {
+        version: "v.0.3.5-beta",
+        date: "21/12/2026",
+        title: {
+            es: "Mejoras en el estilo de los horarios",
+            ca: "Millores en l'estil dels horaris",
+            en: "Improvements to the style of the schedules",
+            de: "Verbesserungen am Stil der Zeitpläne",
+        },
+        body: {
+            es: "Ahora puedes configurar cuanto avanzan o retroceden exactamente las flechas y dobles flechas de los horarios. Además, también puedes configurar cuantos días se muestran en la vista del menú y en la vista ampliada, independientemente. También se ha optimizado el espacio.",
+            ca: "Ara pots configurar quant avancen o retroceden exactament les fletxes i dobles fletxes dels horaris. A més, també pots configurar quants dies es mostren en la vista del menú i en la vista ampliada, independentment. També s'ha optimitzat l'espai.",
+            en: "You can now configure exactly how much the arrows and double arrows advance or retreat in the schedules. Additionally, you can also configure how many days are displayed in the menu view and the expanded view, independently. The space has also been optimized.",
+            de: "Du kannst jetzt genau konfigurieren, wie viel die Pfeile und Doppelpfeile in den Zeitplänen voranschreiten oder rückwärts gehen. Darüber hinaus kannst du auch konfigurieren, wie viele Tage in der Menüansicht und in der erweiterten Ansicht angezeigt werden, unabhängig voneinander. Der Platz wurde ebenfalls optimiert.",
+        },
         open: true,
     },
 ];

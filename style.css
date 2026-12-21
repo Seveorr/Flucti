@@ -1356,6 +1356,11 @@ textarea.field {
   border-color: color-mix(in srgb, var(--ink) 45%, transparent);
 }
 
+.cal-day:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
 .cal-day.is-selected {
   color: var(--bg);
   background: var(--ink);
@@ -2340,8 +2345,9 @@ body.ready .list-full {
 
 .sched-day {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  align-items: baseline; /* el día y su número, seguidos */
+  justify-content: center;
+  gap: 0.3rem;
   padding: 0.35rem 0;
   font-size: 0.72rem;
   color: var(--muted);
@@ -2362,6 +2368,38 @@ body.ready .list-full {
 .sched-allday-label,
 .sched-allday {
   border-bottom: 1px solid var(--line);
+}
+
+/* Período de todo el día con tareas: plegado, enseña cuántas tiene; el botón lo despliega */
+.sched-event.is-allday {
+  position: relative;
+  padding-right: 2.6rem;
+}
+
+.ev-fold {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0 0.15rem;
+  font: inherit;
+  font-size: 0.68rem;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.ev-fold svg {
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+
+.ev-fold.is-open svg {
+  transform: rotate(-90deg);
 }
 
 .sched-allday {

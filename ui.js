@@ -260,7 +260,7 @@ const UI = (() => {
      ------------------------------------------------------------------------ */
   // viewAt: mes con el que se abre si no hay día elegido. yearNav: añade flechas para saltar de año en año.
   // onNow: el botón de abajo pasa a llamarse "Ahora" y hace esto en vez de elegir el día de hoy.
-  function datePicker({ value, onChange, label, placeholder, viewAt, yearNav, onNow }) {
+  function datePicker({ value, onChange, label, placeholder, viewAt, yearNav, onNow, isDisabled }) {
     let current = value || "";
     let view = (current || viewAt || todayString()).slice(0, 7) + "-01"; // primer día del mes que se ve
     const root = h("div", { class: "picker" });
@@ -300,6 +300,7 @@ const UI = (() => {
             type: "button",
             class: `cal-day${outside ? " is-outside" : ""}${date === current ? " is-selected" : ""}${date === today ? " is-today" : ""}`,
             "aria-pressed": String(date === current),
+            disabled: isDisabled ? isDisabled(date) : false, // días que no se pueden elegir
             "aria-label": new Intl.DateTimeFormat(locale, { dateStyle: "full" }).format(parseDateString(date)),
             text: String(parseDateString(date).getDate()),
             onclick: () => {
@@ -329,6 +330,7 @@ const UI = (() => {
         h("button", {
           type: "button",
           class: "cal-today",
+          disabled: !onNow && isDisabled ? isDisabled(today) : false,
           text: I18n.t(onNow ? "sched.now" : "due.today"),
           onclick: () => {
             if (onNow) {

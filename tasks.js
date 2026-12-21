@@ -153,7 +153,7 @@
       id,
       kind,
       name,
-      ...(kind === "schedule" ? { days: 0, height: 0, hour: 0, taskLayout: null } : {}), // días a la vez (0 = automático), alto del bloque y alto de una hora en rem (0 = el de siempre); taskLayout: aspecto de las tareas en sus períodos (null = el de siempre)
+      ...(kind === "schedule" ? { days: 1, fullDays: 7, step: { n: 1, unit: "day" }, bigStep: { n: 1, unit: "month" }, height: 0, hour: 0, taskLayout: null } : {}), // días a la vez (en el menú y ampliado), cuánto mueven la flecha simple y la doble, alto del bloque y alto de una hora en rem (0 = el de siempre); taskLayout: aspecto de las tareas en sus períodos (null = el de siempre)
       links: [],
       filter: { match: "all", groups: [] },
       hidden: false,
@@ -255,6 +255,11 @@
       layout.push({ id: e.id, style: e.style, color: isColor(e.color) ? e.color : DEFAULT_COLOR });
     }
     return layout;
+  }
+
+  // Cuánto se mueve el horario con una flecha: n días, semanas o meses.
+  function normalizeStep(raw, fallback) {
+    return raw && Number.isInteger(raw.n) && raw.n >= 1 && raw.n <= 999 && ["day", "week", "month"].includes(raw.unit) ? { n: raw.n, unit: raw.unit } : { ...fallback };
   }
 
   // Aspecto de las tareas dentro de los períodos de un horario: como el de una lista, pero por parámetro "de cualquier lista"
@@ -380,7 +385,10 @@
         kind: l.kind === "linked" || l.kind === "schedule" ? l.kind : "own",
         ...(l.kind === "schedule"
           ? {
-            days: Number.isInteger(l.days) && l.days >= 1 && l.days <= 7 ? l.days : 0,
+            days: Number.isInteger(l.days) && l.days >= 1 && l.days <= 7 ? l.days : 1, // en el menú (antes había "automático", que ya no existe)
+            fullDays: Number.isInteger(l.fullDays) && l.fullDays >= 1 && l.fullDays <= 7 ? l.fullDays : 7, // ampliado
+            step: normalizeStep(l.step, { n: 1, unit: "day" }),
+            bigStep: normalizeStep(l.bigStep, { n: 1, unit: "month" }),
             height: Number.isFinite(l.height) && l.height >= 8 && l.height <= 90 ? l.height : 0,
             hour: Number.isFinite(l.hour) && l.hour >= 1.5 && l.hour <= 12 ? l.hour : 0,
             taskLayout: normalizeTaskLayout(l.taskLayout),
@@ -1325,13 +1333,16 @@
   let showNow = null; // horario que debe desplazarse hasta la línea de la hora actual al dibujarse
 
   const clock = (minutes) => `${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}`;
-  const daysOf = (list) => list.days || (wide.matches ? 7 : 1); // automático: 1 día en pantallas pequeñas, 7 en grandes
+  const daysOf = (list, full) => (full ? list.fullDays : list.days); // días que se ven a la vez: en el menú o ampliado
+  const shiftBy = (date, step, direction) => (step.unit === "month" ? addMonths(date, direction * step.n) : addDays(date, direction * step.n * (step.unit === "week" ? 7 : 1)));
   const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
-  // Primer día visible: una semana entera empieza en lunes; con otra cantidad de días, en el día elegido (por defecto hoy).
-  function firstDay(list) {
-    const base = viewStart.get(list.id) || todayString();
-    return daysOf(list) === 7 ? addDays(base, -((parseDateString(base).getDay() + 6) % 7)) : base;
+  // Primer día visible: el que se ha elegido o al que se ha llegado con las flechas; al empezar, hoy (con una semana entera, su lunes).
+  function firstDay(list, full) {
+    const chosen = viewStart.get(list.id);
+    if (chosen) return chosen;
+    const today = todayString();
+    return daysOf(list, full) === 7 ? addDays(today, -((parseDateString(today).getDay() + 6) % 7)) : today;
   }
 
   function rangeLabel(from, to) {
@@ -1600,9 +1611,15 @@
   const fitObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => entries.forEach((entry) => fitEvent(entry.target)));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => document.querySelectorAll(".sched-col .sched-event").forEach(fitEvent));
 
+  // Los períodos de todo el día con tareas se pliegan (por defecto) para no ocupar tanto: aquí, los que están desplegados.
+  const openAllDay = new Set();
+
   function eventBlock(list, ev, seg, infos) {
     const real = ev.source || ev; // una repetición es el mismo período
     const tasks = eventGroups(real, ev.values.period.start.date).flatMap((g) => g.tasks);
+    const foldKey = `${real.id}:${ev.values.period.start.date}`;
+    const foldable = !seg && tasks.length > 0;
+    const unfolded = !foldable || openAllDay.has(foldKey);
     const color = isColor(ev.values.color) ? ev.values.color : null;
     const style = [color ? `--ev:${color}` : null, seg ? `--s:${seg.from};--e:${seg.to};--lane:${seg.lane};--lanes:${seg.lanes}` : null].filter(Boolean).join(";");
     const block = h(
@@ -1622,7 +1639,21 @@
         },
       },
       entryBlocks(ev, list, infos),
-      tasks.length ? h("ul", { class: "ev-tasks" }, tasks.map((x) => eventTask(x, real, list))) : null
+      foldable
+        ? h("button", {
+          class: `ev-fold${unfolded ? " is-open" : ""}`,
+          type: "button",
+          "aria-expanded": String(unfolded),
+          "aria-label": `${t("event.tasks.toggle")} (${tasks.length})`,
+          onclick: (event) => {
+            event.stopPropagation();
+            if (openAllDay.has(foldKey)) openAllDay.delete(foldKey);
+            else openAllDay.add(foldKey);
+            renderGrid();
+          },
+        }, h("span", { text: String(tasks.length) }), icon("chevron", 14))
+        : null,
+      tasks.length && unfolded ? h("ul", { class: "ev-tasks" }, tasks.map((x) => eventTask(x, real, list))) : null
     );
     if (seg && fitObserver) fitObserver.observe(block);
     return block;
@@ -1696,8 +1727,8 @@
   }
 
   function scheduleBody(list, full) {
-    const n = daysOf(list);
-    const first = firstDay(list);
+    const n = daysOf(list, full);
+    const first = firstDay(list, full);
     const days = Array.from({ length: n }, (_, i) => addDays(first, i));
     const today = todayString();
     const now = Flucti.now();
@@ -1710,13 +1741,13 @@
     const step = (glyph, name, to) => h("button", { class: "icon-btn small", type: "button", "aria-label": t(name), onclick: () => go(to) }, icon(glyph, 16));
     const newPeriod = () => pickSlot(list, days.includes(today) ? today : days[0], Math.min(23, now.getHours() + 1) * 60);
 
-    // « ‹ fechas › »: las flechas simples mueven lo que se ve (un día, tres… o una semana) y las dobles, un mes. Pulsando las fechas se
-    // abre un calendario para ir a cualquier día (con flechas de mes y de año).
+    // « ‹ fechas › »: las flechas simples y las dobles mueven lo que se ve lo que se haya elegido en las opciones del horario (por
+    // defecto, un día y un mes). Pulsando las fechas se abre un calendario para ir a cualquier día (con flechas de mes y de año).
     const nav = h(
       "div",
       { class: "sched-nav" },
-      step("chevronsLeft", "cal.prev", addMonths(first, -1)),
-      step("chevronLeft", "sched.prev", addDays(first, -n)),
+      step("chevronsLeft", "sched.bigPrev", shiftBy(first, list.bigStep, -1)),
+      step("chevronLeft", "sched.prev", shiftBy(first, list.step, -1)),
       h("div", { class: "sched-goto" }, datePicker({
         value: "",
         placeholder: rangeLabel(days[0], days[n - 1]),
@@ -1730,8 +1761,8 @@
           renderGrid();
         },
       })),
-      step("chevron", "sched.next", addDays(first, n)),
-      step("chevronsRight", "cal.next", addMonths(first, 1)),
+      step("chevron", "sched.next", shiftBy(first, list.step, 1)),
+      step("chevronsRight", "sched.bigNext", shiftBy(first, list.bigStep, 1)),
       h("button", { class: "icon-btn small", type: "button", "aria-haspopup": "dialog", "aria-label": t("sched.newEvent"), onclick: newPeriod }, icon("plus", 18))
     );
 
@@ -2413,6 +2444,23 @@
     const rec = draft.recurrence;
     const host = h("div", { class: "recurrence" });
 
+    // ¿Se repite la tarea ese día? (la fecha final solo puede ser uno de los días en que se repite: desde la primera vez)
+    const startDate = () => (draft.values.date && draft.values.date.date) || todayString();
+    const repeatsOn = (date) => {
+      const probe =
+        rec.mode === "weekdays"
+          ? { mode: "weekdays", days: rec.days, anchor: startDate() }
+          : { mode: "interval", every: Math.max(1, Math.floor(rec.every) || 1), unit: rec.unit, anchor: startDate() };
+      return date >= probe.anchor && occursOn(probe, date);
+    };
+    let untilField = null;
+    const clearUntil = () => {
+      if (!rec.until || repeatsOn(rec.until)) return;
+      rec.until = ""; // la fecha elegida ya no es un día de repetición
+      if (untilField) untilField.picker.set("");
+      refreshTaskError();
+    };
+
     const render = () => {
       const modes = segmented({
         label: t("repeat.mode.label"),
@@ -2423,6 +2471,7 @@
         value: rec.mode,
         onChange: (mode) => {
           rec.mode = mode;
+          clearUntil();
           render();
         },
       });
@@ -2436,7 +2485,10 @@
               value: rec.unit,
               label: t("repeat.every"),
               options: ["day", "week", "month", "year"].map((unit) => ({ value: unit, label: tn(`repeat.unit.${unit}`, rec.every) })),
-              onChange: (unit) => (rec.unit = unit),
+              onChange: (unit) => {
+              rec.unit = unit;
+              clearUntil();
+            },
             })
           );
         const amount = h("input", {
@@ -2450,6 +2502,7 @@
           oninput: (event) => {
             rec.every = Number(event.target.value) || 0;
             paintUnit(); // "día" / "días" según el número
+            clearUntil();
           },
         });
         paintUnit();
@@ -2463,6 +2516,7 @@
             chip.addEventListener("click", () => {
               rec.days = rec.days.includes(day) ? rec.days.filter((d) => d !== day) : [...rec.days, day];
               chip.setAttribute("aria-pressed", String(rec.days.includes(day)));
+              clearUntil();
             });
             return chip;
           })
@@ -2473,15 +2527,18 @@
         const kind = rec.end || "never";
         let extra = null;
         if (kind === "until") {
-          extra = h("div", { class: "repeat-row" }, h("span", { class: "repeat-label", text: t("repeat.end.until") }), datePicker({
+          untilField = datePicker({
             value: rec.until || "",
             label: t("repeat.end.until"),
             placeholder: t("field.date"),
+            viewAt: startDate(),
+            isDisabled: (date) => !repeatsOn(date), // solo los días en que se repite
             onChange: (x) => {
               rec.until = x;
               refreshTaskError();
             },
-          }));
+          });
+          extra = h("div", { class: "repeat-row" }, h("span", { class: "repeat-label", text: t("repeat.end.until") }), untilField);
         } else if (kind === "count") {
           extra = h("div", { class: "repeat-row" }, h("span", { class: "repeat-label", text: t("repeat.end.times") }), h("input", {
             class: "field narrow",
@@ -2935,7 +2992,12 @@
         recurrence = { mode: "interval", every: Math.floor(rec.every), unit: rec.unit, anchor: start };
       }
       recurrence.anchor = start;
-      if (rec.end === "until" && rec.until) recurrence.until = rec.until >= start ? rec.until : start; // hasta esa fecha (como mínimo, la primera)
+      if (rec.end === "until" && rec.until) {
+        // hasta esa fecha: si ya no es un día de repetición, el último que toca antes de ella (como mínimo, la primera vez)
+        let last = rec.until;
+        for (let i = 0; i < 4000 && last > start && !occursOn(recurrence, last); i++) last = addDays(last, -1);
+        recurrence.until = last >= start ? last : start;
+      }
       if (rec.end === "count" && rec.count >= 1) {
         recurrence.count = Math.min(999, Math.floor(rec.count));
         recurrence.done = Math.min(rec.done || 0, recurrence.count - 1); // las ya hechas, sin pasarse del nuevo total
@@ -4322,24 +4384,55 @@
     );
   }
 
-  // Días que se ven a la vez en un horario: automático (1 en pantallas pequeñas, 7 en grandes) o una cantidad fija.
-  function daysField(list) {
-    const options = [{ value: "0", label: t("sched.days.auto") }, ...[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: tn("sched.days", n, { count: n }) }))];
-    return h(
-      "div",
-      { class: "field-group" },
-      h("span", { class: "field-label", text: t("sched.days.label") }),
-      dropdown({
-        value: String(list.days || 0),
-        label: t("sched.days.label"),
-        options,
+  // Opciones del horario: cuántos días se ven (en el menú y ampliado) y cuánto mueven la flecha simple y la doble.
+  function scheduleFields(list) {
+    const dayOptions = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: tn("sched.days", n, { count: n }) }));
+    const daysDropdown = (key, label) =>
+      h("div", { class: "field-group" }, h("span", { class: "field-label", text: label }), dropdown({
+        value: String(list[key]),
+        label,
+        options: dayOptions,
         onChange: (value) => {
-          list.days = Number(value);
+          list[key] = Number(value);
           saveState();
           renderGrid();
         },
-      })
-    );
+      }));
+    const stepField = (key, label) => {
+      const step = list[key];
+      const unitHost = h("div", { class: "repeat-unit" });
+      const paintUnit = () =>
+        unitHost.replaceChildren(dropdown({
+          value: step.unit,
+          label,
+          options: ["day", "week", "month"].map((unit) => ({ value: unit, label: tn(`repeat.unit.${unit}`, step.n) })),
+          onChange: (unit) => {
+            step.unit = unit;
+            saveState();
+            renderGrid();
+          },
+        }));
+      paintUnit();
+      const amount = h("input", {
+        class: "field narrow",
+        type: "number",
+        min: 1,
+        max: 999,
+        inputmode: "numeric",
+        value: step.n,
+        "aria-label": label,
+        oninput: (event) => {
+          const n = Math.floor(Number(event.target.value));
+          if (!(n >= 1 && n <= 999)) return; // mientras se escribe, un valor no válido no se guarda
+          step.n = n;
+          paintUnit(); // "día" / "días" según el número
+          saveState();
+          renderGrid();
+        },
+      });
+      return h("div", { class: "field-group" }, h("span", { class: "field-label", text: label }), h("div", { class: "repeat-row" }, amount, unitHost));
+    };
+    return [daysDropdown("days", t("sched.days.label")), daysDropdown("fullDays", t("sched.days.fullLabel")), stepField("step", t("sched.step.label")), stepField("bigStep", t("sched.bigStep.label"))];
   }
 
   function renderListDialog() {
@@ -4407,7 +4500,7 @@
 
     $("list-body").replaceChildren(
       h("div", { class: "field-group" }, h("label", { class: "field-label", for: "list-name-input", text: t("list.name") }), nameInput),
-      ...(schedule ? [daysField(list)] : []), // (replaceChildren escribiría "null" si se le pasa null)
+      ...(schedule ? scheduleFields(list) : []), // (replaceChildren escribiría "null" si se le pasa null)
       h("div", { class: "list-tabs" }, tabs),
       section,
       h(
@@ -4615,7 +4708,7 @@
       rebalance();
     });
   });
-  wide.addEventListener("change", () => (state.lists.some((l) => l.kind === "schedule" && !l.days) ? renderGrid() : rebalance())); // los horarios en automático cambian de días
+  wide.addEventListener("change", rebalance);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(rebalance);
 
   // Ctrl+Z deshace el último cambio y Ctrl+Mayús+Z (o Ctrl+Y) lo rehace. En un campo de texto manda el propio campo
