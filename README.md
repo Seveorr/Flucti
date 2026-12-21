@@ -1,3 +1,14 @@
+<p align="center">
+  <a href="#es"><strong>Español</strong></a> &nbsp;·&nbsp;
+  <a href="#ca"><strong>Català</strong></a> &nbsp;·&nbsp;
+  <a href="#en"><strong>English</strong></a> &nbsp;·&nbsp;
+  <a href="#de"><strong>Deutsch</strong></a>
+</p>
+
+---
+
+<a id="es"></a>
+
 # Flucti
 
 Gestor de tareas minimalista, limpio y ordenado. La pantalla de inicio muestra la hora con segundos, un saludo y la fecha, y el fondo cambia con el cielo real del lugar donde estás: la hora, la época del año y el tiempo atmosférico. Al deslizar hacia abajo aparecen tus listas de tareas. Al entrar o recargar siempre se empieza en la pantalla de la hora.
@@ -71,3 +82,258 @@ Durante 60 segundos (o los que indiques en `duration`) la página hace caso a lo
 ## Licencia
 
 Por definir.
+
+---
+
+<a id="ca"></a>
+
+<p align="center">
+  <a href="#es">Español</a> &nbsp;·&nbsp;
+  <a href="#ca"><strong>Català</strong></a> &nbsp;·&nbsp;
+  <a href="#en">English</a> &nbsp;·&nbsp;
+  <a href="#de">Deutsch</a>
+</p>
+
+# Flucti
+
+Gestor de tasques minimalista, net i ordenat. La pantalla d'inici mostra l'hora amb segons, una salutació i la data, i el fons canvia amb el cel real del lloc on ets: l'hora, l'època de l'any i el temps atmosfèric. En lliscar cap avall apareixen les teves llistes de tasques. En entrar o recarregar sempre es comença a la pantalla de l'hora.
+
+Funciona **només al teu navegador**: no hi ha servidor ni comptes, i les tasques es guarden en aquest dispositiu.
+
+## Què fa
+
+- **Cel dinàmic.** El color de fons segueix la posició real del sol (hora blava, hora daurada, dia i nit) segons la teva ubicació, i canvia amb el temps: sol, núvols, pluja, neu, tempesta amb llamps i boira.
+- **Llistes.** Es creen amb el botó **Nou**, que obre un menú amb dos tipus (vegeu *Llistes dependents*). Cada llista és un requadre amb les seves tasques a dins, a tota l'amplada de la pantalla amb marges sempre iguals. En pantalles grans hi ha dues columnes que es reparteixen **per alçada**, sense canviar l'ordre: si la primera llista és tan llarga com tres de buides, va sola a l'esquerra i les altres a la dreta. En les petites hi ha una sola columna. **Es poden moure** arrossegant la nansa (⋮⋮) del seu títol (o amb les fletxes del teclat sobre la nansa): les columnes es tornen a igualar soles. **Un clic a la nansa fixa la llista** (el símbol canvia a una xinxeta): les fixades conserven la columna i la fila quan les altres es reparteixen soles, no s'arrosseguen i es deixen anar amb un altre clic. **En prémer el títol** la llista s'obre a pantalla completa (fletxa o Esc per tornar). Per defecte n'hi ha una que es diu "Actual"; es creen amb el requadre de "Nova llista". Es poden ocultar, canviar de nom i eliminar. A les opcions de cada llista hi ha quatre apartats: **Paràmetres**, **Aspecte**, **Ordre** i **Ressaltat**, a més de decidir si es mostren les tasques completades.
+- **Llistes dependents.** No tenen tasques pròpies ni se'ls n'afegeixen: mostren les d'altres llistes independents. A les seves opcions hi ha un apartat **Origen** on marques de quines llistes surten les tasques i els **requisits** que han de complir (les mateixes condicions que el ressaltat). No se'ls afegeixen paràmetres: tenen tots els diferents que hi hagi a les llistes d'origen (els que coincideixen en tipus i nom compten com un), i amb ells configures els requisits, l'aspecte, l'ordre i el ressaltat; en ordenar per **llista d'origen** hi ha tres opcions: com el menú, a l'inrevés o **personalitzat** (s'arrosseguen les llistes d'origen fins a deixar-les en l'ordre que vulguis). Completar o editar una tasca des d'una dependent actua sobre la tasca real, a la seva llista.
+- **Horaris.** Un tercer tipus de bloc al menú **Nou** (al costat de les llistes independents i dependents). És un calendari per dies i hores, semblant al de Google Calendar: es veuen **1 dia al menú i 7 (una setmana, des del dilluns) ampliat**, o els que triïs a les seves opcions (cada vista té el seu ajust), i es navega amb les fletxes (el rang de dates torna a avui). Es mou, s'oculta, es canvia de nom i s'elimina com una llista. Un **període** es crea prement un buit de l'horari (o el botó **+**) i porta per defecte **títol**, **període** (data i hora d'inici i final, o *tot el dia*; si mous l'inici, el final es mou igual) i **color**. Els seus paràmetres s'editen, es treuen (menys el període) i s'amplien com els de les llistes, i l'apartat *Aspecte* decideix com es veu cadascun dins del període.
+  - **Veure i moure.** Una línia marca l'hora actual. Cada període fa exactament el que dura (comença i acaba just a la línia de la seva hora) i, si és tan baix que no hi cap ni una línia de text, es treu el text (el nom surt en passar el ratolí). L'alçada del bloc es canvia arrossegant la seva aresta inferior; el zoom de les hores, amb **Majús + roda**. A pantalla completa les fletxes es queden fixes a dalt encara que baixis per l'horari. Les fletxes simples mouen el que es veu **un dia** (també en veure una setmana, d'un en un) i les dobles **un mes**, i tots dos salts es poden canviar a les opcions de l'horari (N dies, setmanes o mesos), i en prémer les dates s'obre un calendari (amb fletxes de mes i d'any) per anar a qualsevol dia; el botó **Ara** torna a avui i baixa fins a la línia de l'hora actual.
+  - **Períodes.** Es poden **repetir** (cada N dies, setmanes, mesos o anys, o certs dies de la setmana). Els períodes **de tot el dia** amb tasques surten plegats (mostren quantes en tenen) i es despleguen amb la seva fletxa. Prémer un període l'obre a pantalla completa, amb les seves tasques amb l'aspecte de la seva llista; des d'allà s'edita.
+  - **Eliminar.** Eliminar una tasca o un període obre una finestra al centre de la pantalla per confirmar. En un període recurrent es tria entre eliminar **només el d'aquell dia**, **aquell dia i els següents** o **tots**.
+  - **Tasques i llistes en un període.** El botó **Afegir a un horari** és a les opcions de cada tasca (i a les de cada llista): obre un menú amb els horaris (i *Nou horari*); en triar-ne un s'obre i es prem el període on va (en un buit lliure es crea un període nou amb ella a dins). Si el període **es repeteix**, es pregunta si s'afegeix **només al període d'aquell dia** (aquella repetició passa a ser un període propi, com en eliminar només un dia) o **a tots els períodes**. A un període se li poden assignar **llistes** (també des de la mateixa llista): les seves tasques surten soles, amb l'ordre de cada llista. Sense llistes assignades, les tasques soltes s'ordenen alfabèticament o a l'inrevés. **Les tasques recurrents només surten els dies que els toca** (si et dutxes dilluns, dimecres i dissabte, només apareixen en els períodes d'aquells dies, no en els altres); en els dies futurs només es veuen, i una repetició ja feta es veu com a completada. Les tasques es completen des del període i es completen també a la seva llista. A les opcions d'un horari, la pestanya **Tasques** decideix quins paràmetres es veuen a les tasques dels seus períodes, com (títol, descripció, dada, etiqueta, etiqueta de color o ocult) i en quin ordre, igual que l'aspecte d'una llista; mentre no es canviï, el període mostra només el nom i, a pantalla completa, cada tasca conserva l'aspecte de la seva llista. A la vista a pantalla completa d'un període, el botó de l'ull mostra o oculta les tasques completades (per defecte, ocultes).
+- **Tasques.** Escriu el títol al requadre de la llista i prem **+** per desar-la, o obre els seus **paràmetres** (botó del costat) per completar més dades. Si falta un paràmetre obligatori no es desa i s'avisa de quin és.
+  - Els camps de **text llarg** (com la descripció) admeten negreta, cursiva, ratllat i llistes, i recorden l'alçada on els vas deixar.
+  - *Úniques*: descripció, data de venciment (hora opcional), data de planificació (opcional) i energia (alta, mitjana o baixa).
+  - *Recurrents*: el mateix, més cada quant es repeteix (cada N dies, setmanes, mesos o anys) o en quins dies de la setmana. En completar-les passen a la seva data següent. Es tria **fins quan es repeteixen**: per sempre (per defecte), fins a una data (només es poden triar dies en què la tasca es repeteix) o un nombre de vegades; en fer l'última, la tasca queda completada (i es pot recuperar desmarcant-la).
+  - A la finestra d'una tasca hi ha un botó per **eliminar-la** (demana confirmació en una finestra).
+  - El **ressaltat** el decideix cada llista (apartat *Ressaltat*): condicions sobre els seus paràmetres (la data és anterior a avui, és avui, és posterior a avui, és fa o d'aquí a N dies —o d'allà cap enrere o cap endavant—, és buida…, l'energia és alta, conté un text…), que es compleixin totes o alguna, amb el color que triïs i, si vols, parpelleig. Per defecte es ressalten les que vencen demà.
+  - En completar una tasca es **marca, no s'esborra**: es pot mostrar o ocultar des de les opcions de la llista i recuperar desmarcant-la.
+- **Ordre per llista.** Per defecte: primer les que vencen abans i, a igual data, les que més energia suposen. Es pot canviar a les opcions de cada llista.
+- **Paràmetres per llista.** Cada llista té els seus i canviar-los no afecta les altres. A *Ajustos → Paràmetres per defecte* es trien els que reben les llistes **noves** (al principi, els de sempre). En els paràmetres es tria en quins tipus de tasca apareix cadascun i si és obligatori, es poden afegir els propis (text, text llarg, número, data, llista desplegable o sí/no; els d'altres llistes s'ofereixen a sota amb un **+**), editar el nom i les opcions dels propis i treure qualsevol excepte el títol. **Totes les llistes desplegables, també l'energia, s'editen amb un editor d'opcions**: una fila per opció amb el seu color, el seu nom i botons per pujar-la o treure-la (Retorn en un nom obre una altra opció a sota). El color de cada opció es veu com un punt al costat del text, en el contorn de l'etiqueta, en el farciment de l'etiqueta de color i en les barres de l'energia; la primera opció és la "més gran" en ordenar. Les dades que ja tenien les tasques no es perden en treure un paràmetre: es poden restaurar.
+- **Aspecte dels paràmetres.** A l'apartat *Aspecte* de cada llista es tria com es veu cada paràmetre: **títol**, **descripció**, **dada** (text petit, com ara), **etiqueta** (paraula amb contorn), **etiqueta de color** (emplenada del color que triïs) o **ocult**, i es canvia l'ordre en què apareixen. Les dades i etiquetes seguides s'ajunten en una mateixa fila.
+- **Ajustos.** Tres apartats: *Paràmetres per defecte*, *Llistes* i *Quant a*.
+- **Còpia de seguretat.** A *Ajustos* hi ha dos botons: **Exportar** descarrega un fitxer `.json` amb totes les tasques, llistes, paràmetres, aspecte i l'idioma; **Importar** el carrega en un altre navegador o dispositiu (demana confirmació, desa abans una còpia del que hi havia a `flucti:data:v1:before-import` i es pot desfer amb `Ctrl+Z`). Es fa servir JSON i no CSV perquè conserva tota l'estructura.
+- **Quatre idiomes:** espanyol, català, anglès i alemany. Tots els textos són a `languages.js` i es poden editar a mà.
+
+## Fitxers
+
+| Fitxer | Què és |
+|---|---|
+| `index.html` | Estructura de la pàgina i finestres |
+| `style.css` | Estils i paletes del cel |
+| `script.js` | Rellotge, cel, temps atmosfèric i desplaçament entre pantalles |
+| `tasks.js` | Tasques, llistes, horaris, paràmetres (per llista), aspecte, ordre i recurrències |
+| `ui.js` | Components propis: desplegables (amb color per opció), calendari, rellotge per triar l'hora, editor de text amb format i lliscador |
+| `i18n.js` | Lògica d'idiomes i utilitats comunes |
+| `languages.js` | Idiomes i traduccions (l'únic fitxer que cal tocar per canviar textos) |
+| `changelog.js` | Registre de versions de Flucti; l'última és la versió que es veu a la pantalla de tasques |
+
+## Utilitzar-lo
+
+No cal instal·lar res: n'hi ha prou de servir la carpeta amb qualsevol servidor estàtic (per exemple l'extensió Live Server de VS Code, o `python3 -m http.server`) i obrir `index.html`. També funciona a **GitHub Pages**.
+
+Si obres `index.html` directament com a fitxer, el navegador pot bloquejar la ubicació; en aquest cas l'app fa servir Igualada com a lloc per defecte.
+
+## Les teves dades
+
+Tot es guarda a `localStorage`, en aquest navegador i dispositiu. Si esborres les dades del lloc, es perden les tasques, i no se sincronicen entre dispositius.
+
+**Les actualitzacions no esborren tasques.** Quan canvia el format de les dades, l'app desa abans una còpia exacta del que hi havia (`flucti:data:v1:backup-v2`, `…:corrupt` si les dades no es podien llegir) i migra sense descartar cap tasca. En passar a paràmetres per llista, cada llista existent conserva els paràmetres que tenia i es veu igual que abans.
+
+## Provar el cel des de la consola
+
+```js
+testSky({ weather: "storm", time: "21:30", place: "tokyo" })
+testSky("help")   // mostra totes les opcions
+testSky()         // torna a l'estat real
+```
+
+Durant 60 segons (o els que indiquis a `duration`) la pàgina fa cas del que demanis. Les dates de les tasques (per exemple, què venç "demà") segueixen també aquesta hora de prova.
+
+## Crèdits
+
+- Dades del temps: [Open-Meteo](https://open-meteo.com/) (llicència [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). El seu ús gratuït és només per a projectes no comercials.
+- Tipografia: [Manrope](https://fonts.google.com/specimen/Manrope) (SIL Open Font License), servida per Google Fonts.
+
+## Llicència
+
+Per definir.
+
+---
+
+<a id="en"></a>
+
+<p align="center">
+  <a href="#es">Español</a> &nbsp;·&nbsp;
+  <a href="#ca">Català</a> &nbsp;·&nbsp;
+  <a href="#en"><strong>English</strong></a> &nbsp;·&nbsp;
+  <a href="#de">Deutsch</a>
+</p>
+
+# Flucti
+
+Minimalist, clean, and tidy task manager. The home screen shows the time with seconds, a greeting, and the date, and the background changes with the real sky where you are: time of day, season, and weather. Swiping down reveals your task lists. Opening or reloading always starts on the clock screen.
+
+It runs **only in your browser**: there is no server or accounts, and tasks are stored on this device.
+
+## What it does
+
+- **Dynamic sky.** The background color follows the real position of the sun (blue hour, golden hour, day, and night) based on your location, and changes with the weather: sun, clouds, rain, snow, thunderstorm with lightning, and fog.
+- **Lists.** Created with the **New** button, which opens a menu with two types (see *Dependent lists*). Each list is a box containing its tasks, full screen width with consistent margins. On large screens there are two columns distributed **by height**, without changing order: if the first list is as tall as three empty ones, it goes alone on the left and the others on the right. On small screens there is a single column. **They can be moved** by dragging the handle (⋮⋮) on their title (or with the keyboard arrows on the handle): columns rebalance automatically. **One click on the handle pins the list** (the icon changes to a pin): pinned lists keep their column and row when others rebalance, cannot be dragged, and unpin with another click. **Clicking the title** opens the list full screen (arrow or Esc to go back). By default there is one named "Current"; new ones are created from the "New list" box. They can be hidden, renamed, and deleted. Each list's options have four sections: **Parameters**, **Appearance**, **Order**, and **Highlight**, plus a toggle for whether completed tasks are shown.
+- **Dependent lists.** They have no tasks of their own and none are added to them: they display tasks from other independent lists. Their options include a **Source** section where you check which lists supply tasks and the **requirements** they must meet (the same conditions as highlighting). No parameters are added to them: they inherit every distinct parameter present in the source lists (matching type and name count as one), and you use them to configure requirements, appearance, order, and highlighting; when sorting by **source list** there are three options: menu order, reversed, or **custom** (drag source lists into the order you want). Completing or editing a task from a dependent list acts on the real task in its own list.
+- **Schedules.** A third block type in the **New** menu (alongside independent and dependent lists). It is a day-and-hour calendar similar to Google Calendar: it shows **1 day in the menu and 7 (one week, starting Monday) expanded**, or whatever you choose in its options (each view has its own setting), and you navigate with arrows (the date range returns to today). It moves, hides, renames, and deletes like a list. A **period** is created by clicking an empty slot in the schedule (or the **+** button) and defaults to **title**, **period** (start and end date/time, or *all day*; moving the start moves the end by the same amount), and **color**. Its parameters are edited, removed (except the period), and expanded like list parameters, and *Appearance* decides how each one looks inside the period.
+  - **Viewing and moving.** A line marks the current time. Each period is sized to its exact duration (starting and ending right on its hour line), and if it is too short to fit even one line of text, the text is hidden (its name shows on hover). Block height is changed by dragging its bottom edge; hour zoom, with **Shift + scroll**. In full screen, arrows stay pinned at the top even as you scroll the schedule. Single arrows move the view **one day** (even in week view, one by one) and double arrows **one month**, and both jumps can be changed in schedule options (N days, weeks, or months); clicking the dates opens a calendar (with month and year arrows) to jump to any day; the **Now** button returns to today and scrolls to the current-time line.
+  - **Periods.** They can **repeat** (every N days, weeks, months, or years, or on specific days of the week). **All-day** periods with tasks start collapsed (showing how many they have) and expand with their arrow. Clicking a period opens it full screen, with its tasks using their list's appearance; you edit it from there.
+  - **Deleting.** Deleting a task or period opens a centered confirmation dialog. For a recurring period you choose between deleting **only that day's**, **that day and following**, or **all**.
+  - **Tasks and lists in a period.** The **Add to a schedule** button is in each task's options (and each list's): it opens a menu with your schedules (and *New schedule*); picking one opens it and you click the period it belongs in (in an empty slot, a new period is created with it inside). If the period **repeats**, it asks whether to add it **only to that day's period** (that occurrence becomes its own period, just like deleting a single day) or **to all periods**. **Lists** can be assigned to a period (also from the list itself): their tasks appear automatically, in each list's order. Without assigned lists, standalone tasks sort alphabetically or in reverse. **Recurring tasks only appear on the days they are due** (if you shower Monday, Wednesday, and Saturday, they only show in those days' periods, not others); on future days they are only visible, and an already-done occurrence looks completed. Tasks are completed from the period and also completed in their list. In a schedule's options, the **Tasks** tab decides which parameters appear on tasks inside its periods, how (title, description, data, tag, color tag, or hidden), and in what order, just like a list's appearance; until changed, the period shows only the name, and in full screen each task keeps its list's appearance. In a period's full-screen view, the eye button shows or hides completed tasks (hidden by default).
+- **Tasks.** Type the title in the list's box and press **+** to save it, or open its **parameters** (next button) to fill in more fields. If a required parameter is missing, it does not save and tells you which one it is.
+  - **Long-text** fields (like description) support bold, italic, strikethrough, and lists, and remember the height you left them at.
+  - *One-off*: description, due date (optional time), planning date (optional), and energy (high, medium, or low).
+  - *Recurring*: same, plus how often it repeats (every N days, weeks, months, or years) or on which days of the week. Completing them advances to their next date. You choose **until when they repeat**: forever (default), until a date (only days on which the task repeats can be picked), or a number of times; after the last one, the task is completed (and can be restored by unchecking it).
+  - A task's dialog has a button to **delete it** (asks for confirmation in a dialog).
+  - **Highlighting** is decided by each list (*Highlight* section): conditions on its parameters (date is before today, is today, is after today, is N days ago or from now —or backwards/forwards from there—, is empty…, energy is high, contains text…), all or any matching, with your chosen color and, optionally, blinking. By default, tasks due tomorrow are highlighted.
+  - Completing a task **checks it off, not deletes it**: you can show or hide it from the list's options and restore it by unchecking.
+- **Order per list.** Default: earliest due date first, and for equal dates, highest energy. Can be changed in each list's options.
+- **Parameters per list.** Each list has its own, and changing them does not affect others. Under *Settings → Default parameters* you choose what **new** lists get (initially, the usual ones). In parameters you choose which task types each one appears in and whether it is required; you can add your own (text, long text, number, date, dropdown, or yes/no; those from other lists are offered below with a **+**), edit the name and options of your own, and remove any except the title. **All dropdowns, including energy, are edited with an options editor**: one row per option with its color, name, and buttons to move up or remove (Enter in a name opens another option below). Each option's color appears as a dot next to the text, in the tag outline, in the color-tag fill, and in energy bars; the first option is the "highest" when sorting. Data tasks already had is not lost when removing a parameter: it can be restored.
+- **Parameter appearance.** In each list's *Appearance* section you choose how each parameter is shown: **title**, **description**, **data** (small text, as before), **tag** (outlined word), **color tag** (filled with your chosen color), or **hidden**, and change their display order. Consecutive data items and tags merge into a single row.
+- **Settings.** Three sections: *Default parameters*, *Lists*, and *About*.
+- **Backup.** In *Settings* there are two buttons: **Export** downloads a `.json` file with all tasks, lists, parameters, appearance, and language; **Import** loads it into another browser or device (asks for confirmation, first saves a copy of what was in `flucti:data:v1:before-import`, and can be undone with `Ctrl+Z`). JSON is used instead of CSV because it preserves the full structure.
+- **Four languages:** Spanish, Catalan, English, and German. All texts live in `languages.js` and can be edited by hand.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | Page structure and dialogs |
+| `style.css` | Styles and sky palettes |
+| `script.js` | Clock, sky, weather, and screen transitions |
+| `tasks.js` | Tasks, lists, schedules, parameters (per list), appearance, order, and recurrences |
+| `ui.js` | Custom components: dropdowns (with color per option), calendar, time picker, formatted text editor, and slider |
+| `i18n.js` | Language logic and shared utilities |
+| `languages.js` | Languages and translations (the only file you need to touch to change texts) |
+| `changelog.js` | Flucti version log; the latest is the version shown on the tasks screen |
+
+## Using it
+
+No installation needed: just serve the folder with any static server (for example VS Code's Live Server extension, or `python3 -m http.server`) and open `index.html`. It also works on **GitHub Pages**.
+
+If you open `index.html` directly as a file, the browser may block location access; in that case the app uses Igualada as the default place.
+
+## Your data
+
+Everything is stored in `localStorage`, in this browser and device. Clearing site data loses your tasks, and they do not sync across devices.
+
+**Updates do not delete tasks.** When the data format changes, the app first saves an exact copy of what was there (`flucti:data:v1:backup-v2`, `…:corrupt` if data could not be read) and migrates without discarding any task. When moving to per-list parameters, each existing list keeps its parameters and looks the same as before.
+
+## Testing the sky from the console
+
+```js
+testSky({ weather: "storm", time: "21:30", place: "tokyo" })
+testSky("help")   // shows all options
+testSky()         // returns to real state
+```
+
+For 60 seconds (or whatever you pass in `duration`), the page follows what you request. Task dates (for example, what is due "tomorrow") also follow that test time.
+
+## Credits
+
+- Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license). Free use is for non-commercial projects only.
+- Typography: [Manrope](https://fonts.google.com/specimen/Manrope) (SIL Open Font License), served by Google Fonts.
+
+## License
+
+TBD.
+
+---
+
+<a id="de"></a>
+
+<p align="center">
+  <a href="#es">Español</a> &nbsp;·&nbsp;
+  <a href="#ca">Català</a> &nbsp;·&nbsp;
+  <a href="#en">English</a> &nbsp;·&nbsp;
+  <a href="#de"><strong>Deutsch</strong></a>
+</p>
+
+# Flucti
+
+Minimalistischer, sauberer und aufgeräumter Aufgabenmanager. Der Startbildschirm zeigt die Uhrzeit mit Sekunden, eine Begrüßung und das Datum, und der Hintergrund ändert sich mit dem echten Himmel an deinem Standort: Tageszeit, Jahreszeit und Wetter. Beim Wischen nach unten erscheinen deine Aufgabenlisten. Beim Öffnen oder Neu Laden startet die App immer auf dem Uhr-Bildschirm.
+
+Sie läuft **nur in deinem Browser**: Es gibt weder Server noch Konten, und Aufgaben werden auf diesem Gerät gespeichert.
+
+## Was sie tut
+
+- **Dynamischer Himmel.** Die Hintergrundfarbe folgt der echten Sonnenposition (blaue Stunde, goldene Stunde, Tag und Nacht) anhand deines Standorts und ändert sich mit dem Wetter: Sonne, Wolken, Regen, Schnee, Gewitter mit Blitzen und Nebel.
+- **Listen.** Sie werden über den Button **Neu** erstellt, der ein Menü mit zwei Typen öffnet (siehe *Abhängige Listen*). Jede Liste ist ein Kasten mit ihren Aufgaben darin, über die volle Bildschirmbreite mit stets gleichen Rändern. Auf großen Bildschirmen gibt es zwei Spalten, die **nach Höhe** verteilt werden, ohne die Reihenfolge zu ändern: Ist die erste Liste so lang wie drei leere, steht sie allein links und die anderen rechts. Auf kleinen Bildschirmen gibt es eine Spalte. **Sie lassen sich verschieben**, indem man den Griff (⋮⋮) am Titel zieht (oder mit den Pfeiltasten auf dem Griff): Die Spalten gleichen sich automatisch wieder aus. **Ein Klick auf den Griff fixiert die Liste** (das Symbol wird zu einer Pinnnadel): Fixierte Listen behalten Spalte und Zeile, wenn sich die anderen neu verteilen, lassen sich nicht ziehen und werden mit einem weiteren Klick gelöst. **Ein Klick auf den Titel** öffnet die Liste im Vollbild (Pfeil oder Esc zum Zurückkehren). Standardmäßig gibt es eine namens „Aktuell“; neue entstehen über das Feld „Neue Liste“. Sie lassen sich ausblenden, umbenennen und löschen. In den Optionen jeder Liste gibt es vier Bereiche: **Parameter**, **Darstellung**, **Reihenfolge** und **Hervorhebung**, plus die Wahl, ob erledigte Aufgaben angezeigt werden.
+- **Abhängige Listen.** Sie haben keine eigenen Aufgaben und bekommen keine hinzugefügt: Sie zeigen Aufgaben aus anderen, unabhängigen Listen. In ihren Optionen gibt es den Bereich **Quelle**, in dem du markierst, aus welchen Listen die Aufgaben stammen und welche **Anforderungen** sie erfüllen müssen (dieselben Bedingungen wie bei der Hervorhebung). Es werden ihnen keine Parameter hinzugefügt: Sie enthalten alle unterschiedlichen Parameter aus den Quelllisten (gleicher Typ und Name zählen als einer), und damit konfigurierst du Anforderungen, Darstellung, Reihenfolge und Hervorhebung; beim Sortieren nach **Quellliste** gibt es drei Optionen: wie im Menü, umgekehrt oder **benutzerdefiniert** (Quelllisten bis zur gewünschten Reihenfolge ziehen). Das Erledigen oder Bearbeiten einer Aufgabe aus einer abhängigen Liste wirkt auf die echte Aufgabe in ihrer Liste.
+- **Zeitpläne.** Ein dritter Blocktyp im **Neu**-Menü (neben unabhängigen und abhängigen Listen). Ein Kalender nach Tagen und Stunden, ähnlich wie Google Calendar: Er zeigt **1 Tag im Menü und 7 (eine Woche, ab Montag) erweitert** – oder was du in den Optionen wählst (jede Ansicht hat ihre eigene Einstellung) – und man navigiert mit Pfeilen (der Datumsbereich kehrt zu heute zurück). Er lässt sich wie eine Liste verschieben, ausblenden, umbenennen und löschen. Ein **Zeitraum** entsteht durch Klick auf eine freie Stelle im Zeitplan (oder den **+**-Button) und hat standardmäßig **Titel**, **Zeitraum** (Start- und Enddatum/-uhrzeit oder *ganztägig*; verschiebst du den Start, wandert das Ende mit) und **Farbe**. Seine Parameter werden wie bei Listen bearbeitet, entfernt (außer dem Zeitraum) und erweitert, und *Darstellung* legt fest, wie jeder im Zeitraum aussieht.
+  - **Anzeigen und verschieben.** Eine Linie markiert die aktuelle Uhrzeit. Jeder Zeitraum ist exakt so lang wie seine Dauer (beginnt und endet genau auf der Stundenlinie); ist er so niedrig, dass nicht einmal eine Textzeile passt, wird der Text ausgeblendet (der Name erscheint beim Darüberfahren). Die Blockhöhe ändert sich durch Ziehen am unteren Rand, der Stunden-Zoom mit **Umschalt + Mausrad**. Im Vollbild bleiben die Pfeile oben fixiert, auch wenn du durch den Zeitplan scrollst. Einfache Pfeile verschieben die Ansicht **um einen Tag** (auch in der Wochenansicht einzeln), doppelte **um einen Monat**; beide Sprünge lassen sich in den Zeitplan-Optionen ändern (N Tage, Wochen oder Monate). Ein Klick auf das Datum öffnet einen Kalender (mit Monats- und Jahrespfeilen) für jeden beliebigen Tag; der Button **Jetzt** kehrt zu heute zurück und scrollt zur Linie der aktuellen Uhrzeit.
+  - **Zeiträume.** Sie können sich **wiederholen** (alle N Tage, Wochen, Monate oder Jahre oder an bestimmten Wochentagen). **Ganztägige** Zeiträume mit Aufgaben starten eingeklappt (zeigen, wie viele es sind) und klappen mit ihrem Pfeil auf. Ein Klick auf einen Zeitraum öffnet ihn im Vollbild, mit Aufgaben in der Darstellung ihrer Liste; dort wird er bearbeitet.
+  - **Löschen.** Das Löschen einer Aufgabe oder eines Zeitraums öffnet einen Bestätigungsdialog in der Bildschirmmitte. Bei einem wiederkehrenden Zeitraum wählst du zwischen **nur diesem Tag**, **diesem und den folgenden** oder **allen**.
+  - **Aufgaben und Listen in einem Zeitraum.** Der Button **Zu einem Zeitplan hinzufügen** liegt in den Optionen jeder Aufgabe (und jeder Liste): Er öffnet ein Menü mit den Zeitplänen (und *Neuer Zeitplan*); nach der Auswahl öffnet er sich und du klickst den Zeitraum an, in den sie soll (in einer freien Lücke entsteht ein neuer Zeitraum damit). **Wiederholt** sich der Zeitraum, wird gefragt, ob sie **nur zum Zeitraum dieses Tages** (diese Wiederholung wird ein eigener Zeitraum, wie beim Löschen nur eines Tages) oder **zu allen Zeiträumen** hinzugefügt werden soll. Einem Zeitraum lassen sich **Listen** zuweisen (auch aus der Liste selbst): Deren Aufgaben erscheinen automatisch in der Reihenfolge der jeweiligen Liste. Ohne zugewiesene Listen werden einzelne Aufgaben alphabetisch oder umgekehrt sortiert. **Wiederkehrende Aufgaben erscheinen nur an den Tagen, an denen sie fällig sind** (wenn du montags, mittwochs und samstags duschst, tauchen sie nur in den Zeiträumen dieser Tage auf); an zukünftigen Tagen sind sie nur sichtbar, und eine bereits erledigte Wiederholung erscheint als erledigt. Aufgaben werden im Zeitraum erledigt und auch in ihrer Liste als erledigt markiert. In den Optionen eines Zeitplans legt der Reiter **Aufgaben** fest, welche Parameter bei Aufgaben in seinen Zeiträumen sichtbar sind, wie (Titel, Beschreibung, Wert, Tag, Farbtag oder ausgeblendet) und in welcher Reihenfolge – wie bei der Darstellung einer Liste; solange nichts geändert wird, zeigt der Zeitraum nur den Namen, und im Vollbild behält jede Aufgabe die Darstellung ihrer Liste. In der Vollbildansicht eines Zeitraums blendet das Augensymbol erledigte Aufgaben ein oder aus (standardmäßig ausgeblendet).
+- **Aufgaben.** Titel im Feld der Liste eingeben und **+** drücken zum Speichern, oder die **Parameter** (Button daneben) öffnen, um mehr Daten auszufüllen. Fehlt ein Pflichtparameter, wird nicht gespeichert und angezeigt, welcher es ist.
+  - **Langtextfelder** (wie die Beschreibung) unterstützen Fett, Kursiv, Durchgestrichen und Listen und merken sich ihre eingestellte Höhe.
+  - *Einmalig*: Beschreibung, Fälligkeitsdatum (optional mit Uhrzeit), Planungsdatum (optional) und Energie (hoch, mittel oder niedrig).
+  - *Wiederkehrend*: dasselbe plus Wiederholungsintervall (alle N Tage, Wochen, Monate oder Jahre) oder Wochentage. Beim Erledigen rücken sie auf das nächste Datum vor. Du wählst, **wie lange sie sich wiederholen**: unbegrenzt (Standard), bis zu einem Datum (nur Tage wählbar, an denen sich die Aufgabe wiederholt) oder eine Anzahl Male; nach der letzten ist die Aufgabe erledigt (und durch Abwählen wiederherstellbar).
+  - Im Fenster einer Aufgabe gibt es einen Button zum **Löschen** (mit Bestätigungsdialog).
+  - Die **Hervorhebung** legt jede Liste fest (*Hervorhebung*): Bedingungen zu Parametern (Datum vor heute, heute, nach heute, vor oder in N Tagen —oder von dort rückwärts/vorwärts—, leer…, Energie hoch, enthält Text…), alle oder eine erfüllt, mit gewählter Farbe und optional Blinken. Standardmäßig werden Aufgaben hervorgehoben, die morgen fällig sind.
+  - Beim Erledigen wird eine Aufgabe **abgehakt, nicht gelöscht**: Sie lässt sich in den Listenoptionen ein-/ausblenden und durch Abwählen wiederherstellen.
+- **Reihenfolge pro Liste.** Standard: frühestes Fälligkeitsdatum zuerst, bei gleichem Datum höchste Energie. In den Optionen jeder Liste änderbar.
+- **Parameter pro Liste.** Jede Liste hat eigene; Änderungen wirken sich nicht auf andere aus. Unter *Einstellungen → Standardparameter* wählst du, was **neue** Listen erhalten (anfangs die üblichen). Bei den Parametern legst du fest, in welchen Aufgabentypen sie erscheinen und ob sie Pflicht sind; du kannst eigene hinzufügen (Text, Langtext, Zahl, Datum, Auswahlliste oder Ja/Nein; die anderer Listen werden unten mit **+** angeboten), Namen und Optionen eigener bearbeiten und alle außer dem Titel entfernen. **Alle Auswahllisten, auch Energie, werden mit einem Optionseditor bearbeitet**: eine Zeile pro Option mit Farbe, Name und Buttons zum Hochschieben oder Entfernen (Eingabe im Namen öffnet darunter eine weitere Option). Die Farbe jeder Option erscheint als Punkt neben dem Text, im Tag-Rahmen, in der Farbtag-Füllung und in Energieleisten; die erste Option ist beim Sortieren die „höchste“. Bereits vorhandene Aufgabendaten gehen beim Entfernen eines Parameters nicht verloren und können wiederhergestellt werden.
+- **Darstellung der Parameter.** Im Bereich *Darstellung* jeder Liste wählst du, wie jeder Parameter angezeigt wird: **Titel**, **Beschreibung**, **Wert** (Kleintext wie bisher), **Tag** (Wort mit Rahmen), **Farbtag** (gefüllt mit gewählter Farbe) oder **ausgeblendet**, und änderst die Reihenfolge. Aufeinanderfolgende Werte und Tags fügen sich in derselben Zeile zusammen.
+- **Einstellungen.** Drei Bereiche: *Standardparameter*, *Listen* und *Über*.
+- **Sicherung.** In *Einstellungen* gibt es zwei Buttons: **Exportieren** lädt eine `.json`-Datei mit allen Aufgaben, Listen, Parametern, Darstellung und der Sprache herunter; **Importieren** lädt sie in einen anderen Browser oder ein anderes Gerät (fragt nach Bestätigung, sichert vorher den Stand aus `flucti:data:v1:before-import` und lässt sich mit `Strg+Z` rückgängig machen). JSON statt CSV, weil die gesamte Struktur erhalten bleibt.
+- **Vier Sprachen:** Spanisch, Katalanisch, Englisch und Deutsch. Alle Texte stehen in `languages.js` und können von Hand bearbeitet werden.
+
+## Dateien
+
+| Datei | Beschreibung |
+|---|---|
+| `index.html` | Seitenstruktur und Dialoge |
+| `style.css` | Stile und Himmelspaletten |
+| `script.js` | Uhr, Himmel, Wetter und Wechsel zwischen Bildschirmen |
+| `tasks.js` | Aufgaben, Listen, Zeitpläne, Parameter (pro Liste), Darstellung, Reihenfolge und Wiederholungen |
+| `ui.js` | Eigene Komponenten: Auswahllisten (mit Farbe pro Option), Kalender, Zeitauswahl, formatierter Texteditor und Schieberegler |
+| `i18n.js` | Sprachlogik und gemeinsame Hilfsfunktionen |
+| `languages.js` | Sprachen und Übersetzungen (einzige Datei, die für Textänderungen angefasst werden muss) |
+| `changelog.js` | Versionsverlauf von Flucti; die letzte ist die auf dem Aufgabenbildschirm sichtbare Version |
+
+## Nutzung
+
+Keine Installation nötig: Den Ordner einfach über einen beliebigen statischen Server bereitstellen (z. B. VS-Code-Erweiterung Live Server oder `python3 -m http.server`) und `index.html` öffnen. Funktioniert auch auf **GitHub Pages**.
+
+Öffnest du `index.html` direkt als Datei, blockiert der Browser unter Umständen den Standort; dann nutzt die App Igualada als Standardort.
+
+## Deine Daten
+
+Alles wird in `localStorage` auf diesem Browser und Gerät gespeichert. Werden Website-Daten gelöscht, gehen die Aufgaben verloren; es gibt keine Synchronisation zwischen Geräten.
+
+**Updates löschen keine Aufgaben.** Ändert sich das Datenformat, speichert die App vorher eine exakte Kopie (`flucti:data:v1:backup-v2`, `…:corrupt`, falls Daten nicht lesbar waren) und migriert, ohne Aufgaben zu verwerfen. Beim Wechsel zu Parametern pro Liste behalten bestehende Listen ihre Parameter und sehen wie zuvor aus.
+
+## Himmel über die Konsole testen
+
+```js
+testSky({ weather: "storm", time: "21:30", place: "tokyo" })
+testSky("help")   // zeigt alle Optionen
+testSky()         // kehrt zum echten Zustand zurück
+```
+
+Für 60 Sekunden (oder die in `duration` angegebene Dauer) folgt die Seite deinen Vorgaben. Auch Aufgabendaten (z. B. was „morgen“ fällig ist) folgen dieser Testzeit.
+
+## Credits
+
+- Wetterdaten: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Kostenlose Nutzung nur für nicht-kommerzielle Projekte.
+- Schriftart: [Manrope](https://fonts.google.com/specimen/Manrope) (SIL Open Font License), bereitgestellt von Google Fonts.
+
+## Lizenz
+
+Noch festzulegen.
