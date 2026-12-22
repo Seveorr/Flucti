@@ -17,14 +17,17 @@
     <!-- Pantalla 1: inicio -->
     <section class="screen home" id="home" aria-label="Inicio" data-i18n-aria-label="home.label">
       <div class="clock">
-        <p class="greeting" id="greeting"></p>
-        <!-- Temporizadores en marcha (se dibujan desde tasks.js) -->
-        <div class="timer-bar" id="timer-bar" hidden></div>
+        <div class="clock-top">
+          <!-- Temporizadores en marcha (se dibujan desde tasks.js) -->
+          <div class="timer-bar" id="timer-bar" hidden></div>
+          <p class="greeting" id="greeting"></p>
+        </div>
         <time class="time" id="time" aria-live="off">
           <span id="time-hm">--:--</span><span class="time-s" id="time-s">:--</span>
         </time>
-        <p class="date" id="date"></p>
-
+        <div class="clock-bottom">
+          <p class="date" id="date"></p>
+        </div>
       </div>
 
       <a class="scroll-hint" href="#tasks" aria-label="Ver tareas" data-i18n-aria-label="scroll.label">

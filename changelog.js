@@ -314,6 +314,23 @@ const CHANGELOG = [
             en: "The ability to schedule timers in the schedules has been added. You can now also drag periods to change their time. Whenever we modify a period, we can choose whether it affects only one, from that one onwards, or all.",
             de: "Geplante Timer und Ziehen von Perioden in den Zeitplänen wurden hinzugefügt. Sie können nun auch Perioden verschieben, um ihre Zeit zu ändern. Wenn Sie einen Zeitraum ändern, können Sie wählen, ob nur dieser, ab diesem oder alle betroffen sind.",
         },
+        open: false,
+    },
+    {
+        version: "v.0.4.1-beta",
+        date: "22/12/2026",
+        title: {
+            es: "Temporizadores recurrentes y solución de bugs",
+            ca: "Temporitzadors recurrents i solució de bugs",
+            en: "Recurring timers and bug fixes",
+            de: "Wiederkehrende Timer und Fehlerbehebungen",
+        },
+        body: {
+            es: "Ahora puedes programar temporizadores recurrentes, y también hemos solucionado algunos errores de estilo.",
+            ca: "Ara pots programar temporitzadors recurrents, i també hem solucionat alguns errors d'estil.",
+            en: "You can now schedule recurring timers, and we have also fixed some style bugs.",
+            de: "Sie können jetzt wiederkehrende Timer planen, und wir haben auch einige Stilfehler behoben.",
+        },
         open: true,
     },
 ];

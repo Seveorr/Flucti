@@ -180,8 +180,25 @@ body.view-tasks .scroll-hint {
 }
 
 /* 4. Reloj ----------------------------------------------------------------- */
+/* La hora, siempre en el centro vertical: arriba (saludo y temporizadores) y abajo (fecha) ocupan filas iguales */
 .clock {
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  align-self: stretch;
+  justify-self: stretch;
   text-align: center;
+}
+
+.clock-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: calc(-1 * var(--space-m)); /* llega hasta el borde de la pantalla: el temporizador queda entre ese borde y el saludo */
+}
+
+.clock-bottom {
+  align-self: start;
 }
 
 .time {
@@ -623,6 +640,17 @@ body.view-tasks .topbar {
   border-radius: 50%;
   cursor: pointer;
   transition: color 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+
+/* El icono dentro del botón, sin la caja de línea del texto: así queda justo en el centro del círculo */
+.icon-btn .icon {
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+
+.icon-btn .icon svg {
+  display: block;
 }
 
 .icon-btn:hover {
@@ -2687,7 +2715,8 @@ body.is-resizing {
 
 /* Temporizadores: en el horario, en su pantalla completa y sobre la hora de inicio */
 .ev-timer {
-  display: block;
+  float: right; /* el tiempo, a la derecha del nombre */
+  margin-left: 0.4rem;
   font-size: 0.7rem;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
@@ -2730,11 +2759,22 @@ body.is-resizing {
 }
 
 .timer-bar {
+  pointer-events: auto; /* la pantalla de inicio deja pasar los clics: aquí no */
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
-  margin: 0 0 var(--space-s);
+  margin-block: auto; /* mismo espacio hasta el borde superior de la pantalla que hasta el saludo */
+}
+
+/* El temporizador, el punto y el botón, dentro de una forma como la de las etiquetas de las tareas */
+.timer-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.15rem 0.3rem 0.15rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
+  border-radius: 999px;
 }
 
 .timer-bar[hidden] {
@@ -2743,13 +2783,13 @@ body.is-resizing {
 
 .timer-info {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 8rem;
+  align-items: center; /* punto, nombre y tiempo, centrados en vertical */
+  justify-content: center;
+  gap: 0.6rem;
 }
 
 .timer-name {
-  font-size: var(--text-s);
+  font-size: var(--text-m);
   opacity: 0.85;
 }
 
@@ -2757,4 +2797,38 @@ body.is-resizing {
   font-size: var(--text-l);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+.timer-pill:not(:has(button)) {
+  padding-right: 0.9rem; /* sin botón, el mismo margen a los dos lados */
+}
+
+/* Punto de "grabando": del color del temporizador, parpadea despacio mientras está en marcha */
+.timer-dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  background: var(--ev, var(--accent));
+  border-radius: 50%;
+}
+
+.timer-dot.is-running {
+  animation: timer-blink 2s ease-in-out infinite;
+}
+
+@keyframes timer-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.15;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer-dot.is-running {
+    animation: none;
+  }
 }

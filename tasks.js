@@ -471,7 +471,7 @@
       const day = toDateString(new Date(createdAt));
       const period = normalizePeriod(values.period) || { start: { date: day, time: "" }, end: { date: day, time: "" }, allDay: true };
       const timer = normalizeTimer(x.timer);
-      const recurrence = timer ? null : normalizeRecurrence(x.recurrence, period.start.date); // un temporizador no se repite
+      const recurrence = normalizeRecurrence(x.recurrence, period.start.date); // un temporizador también puede repetirse
       events.push({
         id: x.id,
         scheduleId: x.scheduleId,
@@ -1629,7 +1629,7 @@
   /* ------------------------------------------------------------------------
      Arrastrar un período del horario para cambiarle la hora (o el día)
      ------------------------------------------------------------------------ */
-  let dragEndedAt = 0;
+  let dragEndedAt = -Infinity; // cuándo acabó el último arrastre
 
   function eventToEdited(real, period) {
     return {
@@ -1851,10 +1851,20 @@
     const button = (name, label, onclick) => h("button", { class: "icon-btn small", type: "button", "aria-label": label, title: label, onclick }, icon(name, 20));
     bar.replaceChildren(
       items.length > 1 ? button("chevronLeft", t("timer.prev"), () => go(-1)) : "",
-      h("div", { class: "timer-info" }, h("span", { class: "timer-name", text: current.ev ? nameOf(current.ev, eventParams(current.ev)) : current.notice.name }), h("span", { class: "timer-left", text: text })),
-      current.ev && !(running && current.ev.timer.strict)
-        ? button(running ? "pause" : "play", t(running ? "timer.pause" : "timer.resume"), () => (running ? pauseTimer(current.ev) : startTimer(current.ev)))
-        : "",
+      h(
+        "div",
+        { class: "timer-pill" }, // el temporizador, su punto y su botón, dentro de una forma como la de las etiquetas
+        h(
+          "div",
+          { class: "timer-info" },
+          h("span", { class: `timer-dot${running ? " is-running" : ""}`, style: current.ev && isColor(current.ev.values.color) ? `--ev:${current.ev.values.color}` : null }),
+          h("span", { class: "timer-name", text: current.ev ? nameOf(current.ev, eventParams(current.ev)) : current.notice.name }),
+          h("span", { class: "timer-left", text: text })
+        ),
+        current.ev && !(running && current.ev.timer.strict)
+          ? button(running ? "pause" : "play", t(running ? "timer.pause" : "timer.resume"), () => (running ? pauseTimer(current.ev) : startTimer(current.ev)))
+          : ""
+      ),
       items.length > 1 ? button("chevron", t("timer.next"), () => go(1)) : ""
     );
   }
@@ -1892,7 +1902,19 @@
         ? tm.strict
           ? h("p", { class: "settings-hint", text: t("timer.strict.note") })
           : h("button", { class: "primary-btn", type: "button", text: t("timer.pause"), onclick: () => pauseTimer(ev) })
-        : h("button", { class: "primary-btn", type: "button", text: t(active ? "timer.resume" : "timer.start"), onclick: () => startTimer(ev) });
+        : h("button", {
+          class: "primary-btn",
+          type: "button",
+          text: t(active ? "timer.resume" : "timer.start"),
+          onclick: () => {
+            if (!ev.recurrence) return startTimer(ev);
+            // en una serie, cada día lleva su propio tiempo: la repetición abierta pasa a ser un temporizador propio y se inicia ese
+            const own = splitOccurrence(ev, expandedEventDate || ev.values.period.start.date);
+            expandedEventId = own.id;
+            expandedEventDate = null;
+            startTimer(own);
+          },
+        });
     return h(
       "div",
       { class: "timer-panel" },
@@ -1935,8 +1957,8 @@
           }
         },
       },
-      entryBlocks(ev, list, infos, !seg && ev.values.period.allDay && ev.values.period.start.date === ev.values.period.end.date ? layoutOf(list).filter((e) => e.id !== "period") : null), // en la fila de arriba ya se entiende que es de todo el día
       real.timer ? h("span", { class: `ev-timer${timerRunning(real) ? " is-running" : ""}${real.timer.done ? " is-done" : ""}`, dataset: { timer: real.id }, text: timerLabel(real) }) : null,
+      entryBlocks(ev, list, infos, !seg && ev.values.period.allDay && ev.values.period.start.date === ev.values.period.end.date ? layoutOf(list).filter((e) => e.id !== "period") : null), // en la fila de arriba ya se entiende que es de todo el día
       foldable
         ? h("button", {
           class: `ev-fold${unfolded ? " is-open" : ""}`,
@@ -2931,7 +2953,12 @@
       }),
       t("event.allDay")
     );
-    // Repetir: las mismas reglas que las tareas recurrentes (cada N días, semanas, meses o años, o ciertos días de la semana).
+    return h("div", { class: "period-control" }, allDay, part("start"), part("end"), ...repeatControls());
+  }
+
+  // Repetir: las mismas reglas que las tareas recurrentes (cada N días, semanas, meses o años, o ciertos días de la semana).
+  // Sirve para los períodos y para los temporizadores.
+  function repeatControls() {
     const repeatHost = h("div", { class: "period-repeat" });
     const paintRepeat = () => repeatHost.replaceChildren(...(draft.repeats ? [recurrenceControl()] : []));
     const repeat = h(
@@ -2949,7 +2976,7 @@
       t("event.repeat")
     );
     paintRepeat();
-    return h("div", { class: "period-control" }, allDay, part("start"), part("end"), repeat, repeatHost);
+    return [repeat, repeatHost];
   }
 
   // El final de un temporizador sigue a su inicio: la duración (un minuto como mínimo) o, si es de todo el día, ese mismo día.
@@ -3035,7 +3062,8 @@
         { class: "check-row" },
         h("input", { type: "checkbox", checked: tm.strict, onchange: (event) => (tm.strict = event.target.checked) }),
         t("timer.strict")
-      )
+      ),
+      ...repeatControls()
     );
   }
 
@@ -3213,7 +3241,6 @@
               const p = draft.values.period;
               if (kind === "timer") {
                 draft.timer = { h: 0, m: 30, s: 0, strict: false };
-                draft.repeats = false;
                 syncTimerPeriod();
               } else {
                 draft.timer = null;
@@ -3368,7 +3395,7 @@
     return {
       title: cleanTitle(draft.values.title || ""),
       values,
-      recurrence: draft.timer ? null : recurrence,
+      recurrence,
       taskIds: [...draft.taskIds],
       listIds: [...draft.listIds],
       sort: draft.sort,
