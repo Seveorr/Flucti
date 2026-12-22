@@ -297,6 +297,23 @@ const CHANGELOG = [
             en: "Improvements have been made to the style of the expanded calendar in the schedules. Additionally, all-day tasks now occupy less space in the schedule.",
             de: "Verbesserungen an der Gestaltung des erweiterten Kalenders in den Zeitplänen wurden vorgenommen. Darüber hinaus belegen die ganztägigen Aufgaben nun weniger Platz im Zeitplan.",
         },
+        open: false,
+    },
+    {
+        version: "v.0.4.0-beta",
+        date: "22/12/2026",
+        title: {
+            es: "Temporizadores programados y arrastre de periodos en los horarios",
+            ca: "Temporitzadors programats i arrossegament de períodes als horaris",
+            en: "Scheduled timers and dragging of periods in the schedules",
+            de: "Geplante Timer und Ziehen von Perioden in den Zeitplänen",
+        },
+        body: {
+            es: "Se ha añadido la posibilidad de programar temporizadores en los horarios. Ahora también se pueden arrastrar los periodos para cambiar su hora. Siempre que modifiquemos un periodo, podemos elegir si afecta a uno solo, a partir de ese o a todos.",
+            ca: "S'ha afegit la possibilitat de programar temporitzadors als horaris. Ara també es poden arrossegar els períodes per canviar la seva hora. Sempre que modifiquem un període, podem triar si afecta a un sol, a partir d'aquest o a tots.",
+            en: "The ability to schedule timers in the schedules has been added. You can now also drag periods to change their time. Whenever we modify a period, we can choose whether it affects only one, from that one onwards, or all.",
+            de: "Geplante Timer und Ziehen von Perioden in den Zeitplänen wurden hinzugefügt. Sie können nun auch Perioden verschieben, um ihre Zeit zu ändern. Wenn Sie einen Zeitraum ändern, können Sie wählen, ob nur dieser, ab diesem oder alle betroffen sind.",
+        },
         open: true,
     },
 ];

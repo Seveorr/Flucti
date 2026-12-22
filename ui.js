@@ -38,6 +38,8 @@ const UI = (() => {
     up: '<path d="M6 15l6-6 6 6"/>',
     chevron: '<path d="M9 6l6 6-6 6"/>',
     chevronLeft: '<path d="M15 6l-6 6 6 6"/>',
+    play: '<path d="M8 5l11 7-11 7z"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
     chevronDown: '<path d="M6 9l6 6 6-6"/>',
     chevronsLeft: '<path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/>',
     chevronsRight: '<path d="M13 6l6 6-6 6M5 6l6 6-6 6"/>',

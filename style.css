@@ -2676,3 +2676,85 @@ body.is-resizing {
 .confirm-actions .text-btn {
   width: 100%;
 }
+/* Arrastrar un período del horario */
+.sched-event.is-dragging {
+  z-index: 20;
+  opacity: 0.85;
+  cursor: grabbing;
+  box-shadow: inset 0 0 0 1px var(--ev), 0 6px 18px rgb(0 0 0 / 0.25);
+  transition: none;
+}
+
+/* Temporizadores: en el horario, en su pantalla completa y sobre la hora de inicio */
+.ev-timer {
+  display: block;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.ev-timer.is-running {
+  color: var(--ev, var(--accent));
+  font-weight: 600;
+}
+
+.ev-timer.is-done {
+  text-decoration: line-through;
+}
+
+.timer-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.timer-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.timer-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1.2rem 0;
+}
+
+.timer-big {
+  margin: 0;
+  font-size: 3rem;
+  font-weight: 200;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: 0 0 var(--space-s);
+}
+
+.timer-bar[hidden] {
+  display: none;
+}
+
+.timer-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 8rem;
+}
+
+.timer-name {
+  font-size: var(--text-s);
+  opacity: 0.85;
+}
+
+.timer-left {
+  font-size: var(--text-l);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
