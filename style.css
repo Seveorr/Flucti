@@ -194,7 +194,6 @@ body.view-tasks .scroll-hint {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  margin-top: calc(-1 * var(--space-m)); /* llega hasta el borde de la pantalla: el temporizador queda entre ese borde y el saludo */
 }
 
 .clock-bottom {
@@ -2714,9 +2713,42 @@ body.is-resizing {
 }
 
 /* Temporizadores: en el horario, en su pantalla completa y sobre la hora de inicio */
-.ev-timer {
-  float: right; /* el tiempo, a la derecha del nombre */
+.ev-timer-wrap {
+  float: right; /* el tiempo y su botón, a la derecha del nombre */
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
   margin-left: 0.4rem;
+}
+
+.ev-timer-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.ev-timer-btn:hover {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.ev-timer-btn .icon {
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+
+.ev-timer-btn .icon svg {
+  display: block;
+}
+
+.ev-timer {
   font-size: 0.7rem;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
@@ -2758,16 +2790,6 @@ body.is-resizing {
   font-variant-numeric: tabular-nums;
 }
 
-.timer-bar {
-  pointer-events: auto; /* la pantalla de inicio deja pasar los clics: aquí no */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  margin-block: auto; /* mismo espacio hasta el borde superior de la pantalla que hasta el saludo */
-}
-
-/* El temporizador, el punto y el botón, dentro de una forma como la de las etiquetas de las tareas */
 .timer-pill {
   display: flex;
   align-items: center;
@@ -2775,10 +2797,6 @@ body.is-resizing {
   padding: 0.15rem 0.3rem 0.15rem 0.9rem;
   border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
   border-radius: 999px;
-}
-
-.timer-bar[hidden] {
-  display: none;
 }
 
 .timer-info {
@@ -2831,4 +2849,197 @@ body.is-resizing {
   .timer-dot.is-running {
     animation: none;
   }
+}
+
+/* Menú lateral de la pantalla de inicio: una barra fina a la derecha que, al pulsarla, abre un panel de un tercio de la pantalla */
+/* Anchura del menú lateral (se cambia arrastrando su borde; ver tasks.js) */
+:root {
+  --side-w: max(33.333vw, 15rem);
+}
+
+.home {
+  transition: transform var(--move) var(--move-ease), padding 0.3s ease;
+}
+
+body.side-open .home {
+  padding-right: calc(var(--side-w) + var(--space-m)); /* la hora ocupa el resto */
+}
+
+body.side-open .time {
+  font-size: calc(var(--text-time) * 0.66);
+}
+
+.scroll-hint {
+  transition: color 0.2s var(--ease), opacity 0.4s var(--ease), left 0.3s ease;
+}
+
+body.side-open .scroll-hint {
+  left: calc((100% - var(--side-w)) / 2); /* centrada en lo que queda de la hora */
+}
+
+/* El redondeo de abajo a la derecha (el de la hoja de tareas que asoma) llega hasta donde empieza el menú lateral */
+.tasks {
+  transition: transform var(--move) var(--move-ease), border-radius var(--move) var(--move-ease), right var(--move) var(--move-ease);
+}
+
+.tasks.open {
+  transition: transform var(--move) var(--move-ease), border-radius var(--move) var(--move-ease), right var(--move) var(--move-ease), background-color 1.2s var(--ease);
+}
+
+body.side-open:not(.view-tasks) .tasks {
+  right: var(--side-w);
+}
+
+html.side-resizing .home,
+html.side-resizing .tasks,
+html.side-resizing .scroll-hint,
+html.side-resizing .side-handle,
+html.side-resizing .side-panel {
+  transition: none;
+}
+
+.side-handle {
+  position: absolute;
+  top: 0;
+  bottom: var(--peek); /* a lo alto de todo el lateral, sin tapar lo que asoma de la hoja */
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 1.8rem;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: right 0.3s ease;
+  z-index: 3;
+}
+
+.side-handle::before {
+  content: "";
+  width: 4px;
+  height: 3.5rem;
+  margin-right: 6px;
+  background: color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 999px;
+  transition: height 0.2s, background 0.2s;
+}
+
+.side-handle:hover::before,
+.side-handle:focus-visible::before {
+  height: 5rem;
+  background: currentColor;
+}
+
+body.side-open .side-handle {
+  right: var(--side-w);
+  cursor: col-resize; /* arrastrando el borde se cambia la anchura; un clic lo cierra */
+  touch-action: none;
+}
+
+.side-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--side-w);
+  box-sizing: border-box;
+  padding: var(--space-m);
+  overflow-y: auto;
+  pointer-events: auto;
+  background: color-mix(in srgb, #000 24%, transparent);
+  border-left: 1px solid color-mix(in srgb, #fff 18%, transparent);
+  backdrop-filter: blur(18px);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.3s ease, visibility 0.3s;
+  z-index: 2;
+}
+
+body.side-open .side-panel {
+  transform: none;
+  visibility: visible;
+}
+
+.side-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.side-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.side-title {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.side-empty {
+  margin: 0;
+  opacity: 0.6;
+}
+
+/* Temporizadores: chips (como el de la pantalla de inicio) */
+.side-chip {
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.side-chip .timer-info {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.side-chip .timer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Períodos: recuadros con una franja del color del período, su horario y lo que falta para que acabe */
+.side-period {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.1rem 0.8rem;
+  padding: 0.7rem 0.9rem;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--ev, var(--accent)) 16%, transparent);
+  border-left: 3px solid var(--ev, var(--accent));
+  border-radius: var(--radius-m);
+}
+
+.side-period:hover,
+.side-period:focus-visible {
+  background: color-mix(in srgb, var(--ev, var(--accent)) 26%, transparent);
+}
+
+.side-period-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.side-left {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  font-size: var(--text-l);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.side-period-time {
+  font-size: var(--text-s);
+  opacity: 0.7;
 }

@@ -153,7 +153,7 @@
       id,
       kind,
       name,
-      ...(kind === "schedule" ? { days: 1, fullDays: 7, step: { n: 1, unit: "day" }, bigStep: { n: 1, unit: "month" }, height: 0, hour: 0, taskLayout: null } : {}), // días a la vez (en el menú y ampliado), cuánto mueven la flecha simple y la doble, alto del bloque y alto de una hora en rem (0 = el de siempre); taskLayout: aspecto de las tareas en sus períodos (null = el de siempre)
+      ...(kind === "schedule" ? { days: 1, fullDays: 7, step: { n: 1, unit: "day" }, bigStep: { n: 1, unit: "month" }, showPast: true, showDoneTimers: true, height: 0, hour: 0, taskLayout: null } : {}), // días a la vez (en el menú y ampliado), cuánto mueven la flecha simple y la doble, alto del bloque y alto de una hora en rem (0 = el de siempre); taskLayout: aspecto de las tareas en sus períodos (null = el de siempre)
       links: [],
       filter: { match: "all", groups: [] },
       hidden: false,
@@ -402,6 +402,8 @@
             fullDays: Number.isInteger(l.fullDays) && l.fullDays >= 1 && l.fullDays <= 7 ? l.fullDays : 7, // ampliado
             step: normalizeStep(l.step, { n: 1, unit: "day" }),
             bigStep: normalizeStep(l.bigStep, { n: 1, unit: "month" }),
+            showPast: l.showPast !== false, // ver los períodos que ya han pasado
+            showDoneTimers: l.showDoneTimers !== false, // ver los temporizadores terminados o pasados
             height: Number.isFinite(l.height) && l.height >= 8 && l.height <= 90 ? l.height : 0,
             hour: Number.isFinite(l.hour) && l.hour >= 1.5 && l.hour <= 12 ? l.hour : 0,
             taskLayout: normalizeTaskLayout(l.taskLayout),
@@ -480,6 +482,7 @@
         values: { ...values, period },
         ...(recurrence ? { recurrence } : {}),
         ...(timer ? { timer } : {}),
+        ...(timer && typeof x.seriesId === "string" ? { seriesId: x.seriesId } : {}),
         taskIds: [...new Set(Array.isArray(x.taskIds) ? x.taskIds.filter((id) => taskIds.has(id)) : [])],
         listIds: [...new Set(Array.isArray(x.listIds) ? x.listIds.filter((id) => lists.some((l) => l.id === id && l.kind !== "schedule")) : [])],
         sort: x.sort === "desc" ? "desc" : "asc", // orden alfabético de las tareas sueltas del período
@@ -1392,12 +1395,27 @@
     return out;
   }
 
+  // ¿Se ve este período en el horario? Según las opciones del horario: los períodos que ya han pasado y los temporizadores
+  // terminados (o cuyo día ya pasó; uno en marcha o parado a medias nunca se oculta).
+  function shownInSchedule(list, ev, p) {
+    const today = todayString();
+    if (ev.timer) {
+      if (list.showDoneTimers !== false || timerActive(ev)) return true;
+      return !(ev.timer.done || p.end.date < today);
+    }
+    if (list.showPast !== false) return true;
+    if (p.allDay) return p.end.date >= today;
+    const n = Flucti.now();
+    return stamp({ date: today, time: `${pad2(n.getHours())}:${pad2(n.getMinutes())}` }) < stamp(p.end);
+  }
+
   // Lo que cae en cada día visible: períodos de todo el día y trozos de hora (un período largo se parte por días).
   function segmentsByDay(list, days) {
     const out = new Map(days.map((d) => [d, { allDay: [], timed: [] }]));
     for (const ev of state.events) {
       if (ev.scheduleId !== list.id) continue;
       for (const p of occurrencePeriods(ev, days[0], days[days.length - 1])) {
+        if (!shownInSchedule(list, ev, p)) continue;
         const occ = ev.recurrence ? { ...ev, values: { ...ev.values, period: p }, source: ev } : ev; // cada repetición se ve con sus fechas
         if (p.allDay) {
           for (const d of days) if (d >= p.start.date && d <= p.end.date) out.get(d).allDay.push(occ);
@@ -1547,6 +1565,7 @@
     copy.values.period = { ...p, start: { ...p.start, date }, end: { ...p.end, date: addDays(date, span) } };
     copy.exceptions = [];
     copy.createdAt = Date.now();
+    if (copy.timer) copy.seriesId = ev.id; // un temporizador iniciado desde una serie: al eliminar la serie, se va con ella
     delete copy.recurrence;
     if (!ev.exceptions.includes(date)) ev.exceptions.push(date);
     state.events.push(copy);
@@ -1798,7 +1817,7 @@
 
   function changedTimer() {
     saveState();
-    paintTimerBar(true);
+    paintSidePanel(true);
     renderGrid();
   }
   function startTimer(ev) {
@@ -1819,56 +1838,6 @@
     changedTimer();
   }
 
-  const finishedNotices = []; // temporizadores que acaban de terminar: se avisa unos segundos en la pantalla de inicio
-  let timerIndex = 0;
-  let timerSignature = "";
-
-  function paintTimerBar(force) {
-    const bar = $("timer-bar");
-    const now = Date.now();
-    while (finishedNotices.length && finishedNotices[0].until < now) finishedNotices.shift();
-    const items = [...state.events.filter(timerActive).map((ev) => ({ id: ev.id, ev })), ...finishedNotices.map((notice) => ({ id: `done:${notice.id}`, notice }))];
-    bar.hidden = items.length === 0;
-    if (!items.length) {
-      timerSignature = "";
-      return;
-    }
-    timerIndex = Math.min(timerIndex, items.length - 1);
-    const current = items[timerIndex];
-    const running = Boolean(current.ev && current.ev.timer.startedAt);
-    const signature = `${items.map((x) => x.id + (x.ev ? (x.ev.timer.startedAt ? "r" : "p") : "d")).join("|")}#${timerIndex}`;
-    const text = current.ev ? formatLeft(timerLeft(current.ev)) : t("timer.done");
-    if (!force && signature === timerSignature) {
-      const left = bar.querySelector(".timer-left");
-      if (left) left.textContent = text;
-      return;
-    }
-    timerSignature = signature;
-    const go = (by) => {
-      timerIndex = (timerIndex + by + items.length) % items.length;
-      paintTimerBar(true);
-    };
-    const button = (name, label, onclick) => h("button", { class: "icon-btn small", type: "button", "aria-label": label, title: label, onclick }, icon(name, 20));
-    bar.replaceChildren(
-      items.length > 1 ? button("chevronLeft", t("timer.prev"), () => go(-1)) : "",
-      h(
-        "div",
-        { class: "timer-pill" }, // el temporizador, su punto y su botón, dentro de una forma como la de las etiquetas
-        h(
-          "div",
-          { class: "timer-info" },
-          h("span", { class: `timer-dot${running ? " is-running" : ""}`, style: current.ev && isColor(current.ev.values.color) ? `--ev:${current.ev.values.color}` : null }),
-          h("span", { class: "timer-name", text: current.ev ? nameOf(current.ev, eventParams(current.ev)) : current.notice.name }),
-          h("span", { class: "timer-left", text: text })
-        ),
-        current.ev && !(running && current.ev.timer.strict)
-          ? button(running ? "pause" : "play", t(running ? "timer.pause" : "timer.resume"), () => (running ? pauseTimer(current.ev) : startTimer(current.ev)))
-          : ""
-      ),
-      items.length > 1 ? button("chevron", t("timer.next"), () => go(1)) : ""
-    );
-  }
-
   function tickTimers() {
     let finished = false;
     for (const ev of state.events) {
@@ -1876,18 +1845,186 @@
       ev.timer.elapsed = ev.timer.seconds * 1000;
       ev.timer.startedAt = null;
       ev.timer.done = true;
-      finishedNotices.push({ id: ev.id, name: nameOf(ev, eventParams(ev)), until: Date.now() + 10000 });
       finished = true;
     }
     if (finished) {
       saveState();
       renderGrid();
     }
-    paintTimerBar(finished);
+    if (sideOpen) paintSidePanel(finished);
     document.querySelectorAll("[data-timer]").forEach((el) => {
       const ev = state.events.find((x) => x.id === el.dataset.timer);
       if (ev && ev.timer) el.textContent = timerLabel(ev);
     });
+  }
+
+  /* ------------------------------------------------------------------------
+     Menú lateral de la pantalla de inicio: lo que está activo ahora
+     (temporizadores en marcha o parados a medias, y períodos de ahora, también los de todo el día)
+     ------------------------------------------------------------------------ */
+  let sideOpen = false;
+  let sideSignature = "";
+
+  function setSide(open) {
+    sideOpen = open;
+    document.body.classList.toggle("side-open", open);
+    const handle = $("side-handle");
+    handle.setAttribute("aria-expanded", String(open));
+    handle.setAttribute("aria-label", t(open ? "side.close" : "side.open"));
+    $("side-panel").inert = !open;
+    if (open) paintSidePanel(true);
+  }
+  // Anchura del menú: se cambia arrastrando su borde (con el menú abierto) y se recuerda. 0 = la de siempre (un tercio).
+  let sideFraction = 0;
+  try {
+    const saved = Number(localStorage.getItem("flucti:side:w"));
+    if (saved >= 0.2 && saved <= 0.6) sideFraction = saved;
+  } catch {
+    /* se ignora */
+  }
+  const applySideWidth = () => document.documentElement.style.setProperty("--side-w", sideFraction ? `max(${sideFraction * 100}vw, 15rem)` : "max(33.333vw, 15rem)");
+  applySideWidth();
+
+  let sideJustResized = false;
+  $("side-handle").addEventListener("pointerdown", (event) => {
+    if (!sideOpen || (event.button !== undefined && event.button > 0)) return;
+    const startX = event.clientX;
+    let moved = false;
+    const move = (e) => {
+      if (!moved && Math.abs(e.clientX - startX) < 4) return;
+      if (!moved) {
+        moved = true;
+        document.documentElement.classList.add("side-resizing");
+      }
+      sideFraction = Math.min(0.6, Math.max(0.2, (window.innerWidth - e.clientX) / window.innerWidth));
+      applySideWidth();
+    };
+    const end = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      document.documentElement.classList.remove("side-resizing");
+      if (!moved) return;
+      sideJustResized = true; // el clic que cierra el arrastre no cierra el menú
+      setTimeout(() => (sideJustResized = false), 0);
+      try {
+        localStorage.setItem("flucti:side:w", String(sideFraction));
+      } catch {
+        /* sin almacenamiento disponible */
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  });
+  $("side-handle").addEventListener("click", () => {
+    if (!sideJustResized) setSide(!sideOpen);
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && sideOpen && !Flucti.isDialogOpen() && !document.body.classList.contains("view-tasks")) setSide(false);
+  });
+  I18n.onChange(() => {
+    setSide(sideOpen);
+    sideSignature = "";
+  });
+
+  // Los períodos (no temporizadores) que están en curso ahora, con los segundos que les quedan.
+  function activePeriods() {
+    const today = todayString();
+    const n = Flucti.now();
+    const nowMin = dayNumber(today) * 1440 + n.getHours() * 60 + n.getMinutes();
+    const out = [];
+    for (const ev of state.events) {
+      if (ev.timer) continue;
+      for (const p of occurrencePeriods(ev, today, today)) {
+        let left;
+        if (p.allDay) {
+          if (!(p.start.date <= today && today <= p.end.date)) continue;
+          left = ((dayNumber(p.end.date) + 1) * 1440 - nowMin) * 60 - n.getSeconds(); // hasta que acaba su último día
+        } else {
+          const end = stamp(p.end);
+          if (!(stamp(p.start) <= nowMin && nowMin < end)) continue;
+          left = (end - nowMin) * 60 - n.getSeconds();
+        }
+        out.push({ ev, period: p, left, key: `${ev.id}:${p.start.date}` });
+      }
+    }
+    return out.sort((a, b) => a.left - b.left);
+  }
+
+  function paintSidePanel(force) {
+    const body = $("side-body");
+    const timers = state.events.filter(timerActive).sort((a, b) => a.createdAt - b.createdAt);
+    const periods = activePeriods();
+    const signature = `${timers.map((x) => x.id + (x.timer.startedAt ? "r" : "p")).join("|")}#${periods.map((x) => x.key).join("|")}`;
+    if (!force && signature === sideSignature) {
+      body.querySelectorAll("[data-timer-id]").forEach((el) => {
+        const ev = timers.find((x) => x.id === el.dataset.timerId);
+        if (ev) el.querySelector(".timer-left").textContent = formatLeft(timerLeft(ev));
+      });
+      body.querySelectorAll("[data-period-key]").forEach((el) => {
+        const item = periods.find((x) => x.key === el.dataset.periodKey);
+        if (item) el.querySelector(".side-left").textContent = formatLeft(item.left * 1000);
+      });
+      return;
+    }
+    sideSignature = signature;
+    const open = (ev, date) => openEventDialogForEdit(ev, date); // al editar se llega con un clic
+    const activate = (run) => ({
+      role: "button",
+      tabindex: "0",
+      onclick: run,
+      onkeydown: (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        run();
+      },
+    });
+    const chip = (ev) => {
+      const running = timerRunning(ev);
+      const label = t(running ? "timer.pause" : "timer.resume");
+      return h(
+        "div",
+        { class: "timer-pill side-chip", dataset: { timerId: ev.id }, ...activate(() => open(ev, ev.values.period.start.date)) }, // el mismo estilo que en la pantalla de inicio
+        h(
+          "div",
+          { class: "timer-info" },
+          h("span", { class: `timer-dot${running ? " is-running" : ""}`, style: isColor(ev.values.color) ? `--ev:${ev.values.color}` : null }),
+          h("span", { class: "timer-name", text: nameOf(ev, eventParams(ev)) }),
+          h("span", { class: "timer-left", text: formatLeft(timerLeft(ev)) })
+        ),
+        !(running && ev.timer.strict)
+          ? h("button", {
+            class: "icon-btn small",
+            type: "button",
+            title: label,
+            "aria-label": label,
+            onclick: (event) => {
+              event.stopPropagation();
+              if (running) pauseTimer(ev);
+              else startTimer(ev);
+            },
+            onkeydown: (event) => event.stopPropagation(),
+          }, icon(running ? "pause" : "play", 20))
+          : ""
+      );
+    };
+    const card = (item) => {
+      const real = item.ev;
+      return h(
+        "div",
+        { class: "side-period", style: isColor(real.values.color) ? `--ev:${real.values.color}` : null, dataset: { periodKey: item.key }, ...activate(() => open(real, item.period.start.date)) },
+        h("span", { class: "side-period-title", text: nameOf(real, eventParams(real)) }),
+        h("span", { class: "side-period-time", text: periodText(item.period) }),
+        h("span", { class: "side-left", text: formatLeft(item.left * 1000) })
+      );
+    };
+    const section = (title, items) => (items.length ? h("section", { class: "side-section" }, h("h3", { class: "side-title", text: title }), ...items) : "");
+    body.replaceChildren(
+      section(t("side.timers"), timers.map(chip)),
+      section(t("side.periods"), periods.map(card)),
+      timers.length || periods.length ? "" : h("p", { class: "side-empty", text: t("side.empty") })
+    );
   }
 
   // Los controles de un temporizador a pantalla completa.
@@ -1926,6 +2063,26 @@
     );
   }
 
+  // Parar o continuar un temporizador sin salir del horario (en una serie, iniciarlo convierte esa repetición en un temporizador propio).
+  function blockTimerButton(real, occ) {
+    const tm = real.timer;
+    const running = timerRunning(real);
+    if (tm.done || (running && tm.strict)) return null;
+    const label = t(running ? "timer.pause" : timerActive(real) ? "timer.resume" : "timer.start");
+    return h("button", {
+      class: "ev-timer-btn",
+      type: "button",
+      title: label,
+      "aria-label": label,
+      onclick: (event) => {
+        event.stopPropagation();
+        if (running) pauseTimer(real);
+        else startTimer(real.recurrence ? splitOccurrence(real, occ.values.period.start.date) : real);
+      },
+      onkeydown: (event) => event.stopPropagation(),
+    }, icon(running ? "pause" : "play", 14));
+  }
+
   // Los períodos de todo el día con tareas se pliegan (por defecto) para no ocupar tanto: aquí, los que están desplegados.
   const openAllDay = new Set();
 
@@ -1957,7 +2114,14 @@
           }
         },
       },
-      real.timer ? h("span", { class: `ev-timer${timerRunning(real) ? " is-running" : ""}${real.timer.done ? " is-done" : ""}`, dataset: { timer: real.id }, text: timerLabel(real) }) : null,
+      real.timer
+        ? h(
+          "span",
+          { class: "ev-timer-wrap" }, // el tiempo a la derecha del nombre y, a su derecha, parar o continuar
+          h("span", { class: `ev-timer${timerRunning(real) ? " is-running" : ""}${real.timer.done ? " is-done" : ""}`, dataset: { timer: real.id }, text: timerLabel(real) }),
+          blockTimerButton(real, ev)
+        )
+        : null,
       entryBlocks(ev, list, infos, !seg && ev.values.period.allDay && ev.values.period.start.date === ev.values.period.end.date ? layoutOf(list).filter((e) => e.id !== "period") : null), // en la fila de arriba ya se entiende que es de todo el día
       foldable
         ? h("button", {
@@ -3410,7 +3574,6 @@
     const finish = () => {
       saveState();
       closeTaskDialog();
-      paintTimerBar(true);
       renderGrid();
     };
     if (!ev) {
@@ -4928,7 +5091,29 @@
       });
       return h("div", { class: "field-group" }, h("span", { class: "field-label", text: label }), h("div", { class: "repeat-row" }, amount, unitHost));
     };
-    return [daysDropdown("days", t("sched.days.label")), daysDropdown("fullDays", t("sched.days.fullLabel")), stepField("step", t("sched.step.label")), stepField("bigStep", t("sched.bigStep.label"))];
+    const toggle = (key, label) =>
+      h(
+        "label",
+        { class: "check-row" },
+        h("input", {
+          type: "checkbox",
+          checked: list[key] !== false,
+          onchange: (event) => {
+            list[key] = event.target.checked;
+            saveState();
+            renderGrid();
+          },
+        }),
+        label
+      );
+    return [
+      daysDropdown("days", t("sched.days.label")),
+      daysDropdown("fullDays", t("sched.days.fullLabel")),
+      stepField("step", t("sched.step.label")),
+      stepField("bigStep", t("sched.bigStep.label")),
+      toggle("showPast", t("sched.showPast")),
+      toggle("showDoneTimers", t("sched.showDoneTimers")),
+    ];
   }
 
   function renderListDialog() {
@@ -5127,6 +5312,7 @@
     const done = () => {
       saveState();
       closeTaskDialog(); // sin borrador: al cerrarse no se guarda nada
+      paintSidePanel(true);
       renderGrid();
     };
     if (!draft.scheduleId) {
@@ -5136,7 +5322,7 @@
       return;
     }
     const ev = state.events.find((x) => x.id === id);
-    const all = { label: ev.recurrence ? t("confirm.event.all") : t("event.delete"), run: () => ((state.events = state.events.filter((x) => x.id !== id)), done()) };
+    const all = { label: ev.recurrence ? t("confirm.event.all") : t("event.delete"), run: () => ((state.events = state.events.filter((x) => x.id !== id && x.seriesId !== id)), done()) }; // y los temporizadores que se iniciaron desde ella
     if (!ev.recurrence) return askConfirm(t("confirm.event"), nameOf(ev, state.lists.find((l) => l.id === ev.scheduleId).params), [all]);
     const date = draft.occurrence;
     askConfirm(t("confirm.event.recurring"), nameOf(ev, state.lists.find((l) => l.id === ev.scheduleId).params), [
@@ -5144,8 +5330,11 @@
       {
         label: t("confirm.event.following"),
         run: () => {
-          if (date <= ev.recurrence.anchor) state.events = state.events.filter((x) => x.id !== id); // era la primera: se van todas
-          else ev.recurrence.until = addDays(date, -1);
+          if (date <= ev.recurrence.anchor) state.events = state.events.filter((x) => x.id !== id && x.seriesId !== id); // era la primera: se van todas
+          else {
+            ev.recurrence.until = addDays(date, -1);
+            state.events = state.events.filter((x) => !(x.seriesId === id && x.values.period.start.date >= date)); // y los iniciados desde ese día
+          }
           done();
         },
       },

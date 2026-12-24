@@ -331,6 +331,23 @@ const CHANGELOG = [
             en: "You can now schedule recurring timers, and we have also fixed some style bugs.",
             de: "Sie können jetzt wiederkehrende Timer planen, und wir haben auch einige Stilfehler behoben.",
         },
-        open: true,
+        open: false,
     },
+    {
+        version: "v.0.4.2-beta",
+        date: "25/12/2026",
+        title: {
+            es: "Menú lateral de periodos y temporizadores activos",
+            ca: "Menú lateral de períodes i temporitzadors actius",
+            en: "Side menu for periods and active timers",
+            de: "Seitliches Menü für Perioden und aktive Timer",
+        },
+        body: {
+            es: "Se ha añadido un menú en el lateral derecho de la pantalla de la hora, donde se muestran los periodos y temporizadores activos. También se han solucionado algunos errores de estilo.",
+            ca: "S'ha afegit un menú en el lateral dret de la pantalla de l'hora, on es mostren els períodes i temporitzadors actius. També s'han solucionat alguns errors d'estil.",
+            en: "A side menu has been added to the right side of the time screen, where active periods and timers are displayed. Some style bugs have also been fixed.",
+            de: "Ein seitliches Menü wurde rechts auf dem Zeitbildschirm hinzugefügt, wo aktive Perioden und Timer angezeigt werden. Einige Stilfehler wurden ebenfalls behoben.",
+        },
+        open: true,
+    }
 ];

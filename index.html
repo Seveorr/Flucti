@@ -18,8 +18,6 @@
     <section class="screen home" id="home" aria-label="Inicio" data-i18n-aria-label="home.label">
       <div class="clock">
         <div class="clock-top">
-          <!-- Temporizadores en marcha (se dibujan desde tasks.js) -->
-          <div class="timer-bar" id="timer-bar" hidden></div>
           <p class="greeting" id="greeting"></p>
         </div>
         <time class="time" id="time" aria-live="off">
@@ -29,6 +27,12 @@
           <p class="date" id="date"></p>
         </div>
       </div>
+
+      <!-- Menú lateral: lo que está activo ahora (se dibuja desde tasks.js) -->
+      <button class="side-handle" id="side-handle" type="button" aria-expanded="false" aria-controls="side-panel" aria-label="Abrir el menú" data-i18n-aria-label="side.open"></button>
+      <aside class="side-panel" id="side-panel" inert aria-label="Ahora" data-i18n-aria-label="side.title">
+        <div class="side-body" id="side-body"></div>
+      </aside>
 
       <a class="scroll-hint" href="#tasks" aria-label="Ver tareas" data-i18n-aria-label="scroll.label">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
