@@ -28,12 +28,6 @@
         </div>
       </div>
 
-      <!-- Menú lateral: lo que está activo ahora (se dibuja desde tasks.js) -->
-      <button class="side-handle" id="side-handle" type="button" aria-expanded="false" aria-controls="side-panel" aria-label="Abrir el menú" data-i18n-aria-label="side.open"></button>
-      <aside class="side-panel" id="side-panel" inert aria-label="Ahora" data-i18n-aria-label="side.title">
-        <div class="side-body" id="side-body"></div>
-      </aside>
-
       <a class="scroll-hint" href="#tasks" aria-label="Ver tareas" data-i18n-aria-label="scroll.label">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -41,6 +35,12 @@
         </svg>
       </a>
     </section>
+
+    <!-- Menú lateral: lo que está activo ahora (se dibuja desde tasks.js) -->
+      <button class="side-handle" id="side-handle" type="button" aria-expanded="false" aria-controls="side-panel" aria-label="Abrir el menú" data-i18n-aria-label="side.open"></button>
+      <aside class="side-panel" id="side-panel" inert aria-label="Ahora" data-i18n-aria-label="side.title">
+        <div class="side-body" id="side-body"></div>
+      </aside>
 
     <!-- Pantalla 2: lista de tareas (hoja) -->
     <section class="screen tasks" id="tasks" tabindex="-1" aria-label="Tareas" data-i18n-aria-label="tasks.section">

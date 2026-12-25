@@ -177,6 +177,18 @@
       currentListId: list.id,
       tasks: [],
       events: [],
+      settings: normalizeSettings(null),
+    };
+  }
+
+  // Ajustes generales de la aplicación. timerPlace: dónde se pone la ventana flotante de los temporizadores al salir de Flucti.
+  function normalizeSettings(raw) {
+    const place = raw && raw.timerPlace;
+    return {
+      timerPlace: {
+        v: place && (place.v === "top" || place.v === "bottom") ? place.v : "bottom",
+        h: place && ["left", "center", "right"].includes(place.h) ? place.h : "right",
+      },
     };
   }
 
@@ -493,7 +505,7 @@
     }
 
     const current = lists.find((l) => l.id === data.currentListId && !l.hidden) || lists.find((l) => !l.hidden);
-    return { version: STATE_VERSION, params, lists, currentListId: current.id, tasks, events };
+    return { version: STATE_VERSION, params, lists, currentListId: current.id, tasks, events, settings: normalizeSettings(data.settings) };
   }
 
   // Recoge las tareas de versiones anteriores de la app (lista simple, por cuenta o con sincronización).
@@ -1852,6 +1864,7 @@
       renderGrid();
     }
     if (sideOpen) paintSidePanel(finished);
+    paintPip(false);
     document.querySelectorAll("[data-timer]").forEach((el) => {
       const ev = state.events.find((x) => x.id === el.dataset.timer);
       if (ev && ev.timer) el.textContent = timerLabel(ev);
@@ -1923,9 +1936,13 @@
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && sideOpen && !Flucti.isDialogOpen() && !document.body.classList.contains("view-tasks")) setSide(false);
   });
+  document.addEventListener("flucti:view", (event) => {
+    if (event.detail === "tasks" && sideOpen) setSide(false); // al ir a las listas, el menú lateral se cierra
+  });
   I18n.onChange(() => {
     setSide(sideOpen);
     sideSignature = "";
+    paintPip(true);
   });
 
   // Los períodos (no temporizadores) que están en curso ahora, con los segundos que les quedan.
@@ -1952,6 +1969,159 @@
     return out.sort((a, b) => a.left - b.left);
   }
 
+  const activateProps = (run) => ({
+    role: "button",
+    tabindex: "0",
+    onclick: run,
+    onkeydown: (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      run();
+    },
+  });
+
+  // El chip de un temporizador (punto, nombre, tiempo y botones): en el menú lateral y en la ventana flotante.
+  function timerChip(ev, { open } = {}) {
+    const running = timerRunning(ev);
+    const pinnedNow = pinnedTimers.has(ev.id);
+    const toggleLabel = t(running ? "timer.pause" : timerActive(ev) ? "timer.resume" : "timer.start");
+    const pinLabel = t(pinnedNow ? "timer.unpin" : "timer.pin");
+    const stop = (event) => event.stopPropagation();
+    return h(
+      "div",
+      { class: `timer-pill ${open ? "side-chip" : "pip-chip"}`, dataset: { timerId: ev.id }, ...(open ? activateProps(open) : {}) },
+      h(
+        "div",
+        { class: "timer-info" },
+        h("span", { class: `timer-dot${running ? " is-running" : ""}`, style: isColor(ev.values.color) ? `--ev:${ev.values.color}` : null }),
+        h("span", { class: "timer-name", text: nameOf(ev, eventParams(ev)) }),
+        h("span", { class: "timer-left", text: timerLabel(ev) })
+      ),
+      pipSupported()
+        ? h("button", {
+          class: `icon-btn small${pinnedNow ? " is-on" : ""}`,
+          type: "button",
+          title: pinLabel,
+          "aria-label": pinLabel,
+          "aria-pressed": String(pinnedNow),
+          onclick: (event) => {
+            event.stopPropagation();
+            togglePinTimer(ev);
+          },
+          onkeydown: stop,
+        }, icon("pin", 18))
+        : "",
+      !ev.timer.done && !(running && ev.timer.strict)
+        ? h("button", {
+          class: "icon-btn small",
+          type: "button",
+          title: toggleLabel,
+          "aria-label": toggleLabel,
+          onclick: (event) => {
+            event.stopPropagation();
+            if (running) pauseTimer(ev);
+            else startTimer(ev);
+          },
+          onkeydown: stop,
+        }, icon(running ? "pause" : "play", 20))
+        : ""
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     Temporizadores fuera de Flucti: una ventana flotante (Picture-in-Picture de documento) que se queda por encima de
+     todo y con la que se controlan los temporizadores elegidos. Solo en navegadores basados en Chromium, en ordenador.
+     ------------------------------------------------------------------------ */
+  const pipSupported = () => "documentPictureInPicture" in window;
+  const pinnedTimers = new Set();
+  let pipWindow = null;
+  let pipSignature = "";
+
+  function togglePinTimer(ev) {
+    if (pinnedTimers.has(ev.id)) pinnedTimers.delete(ev.id);
+    else pinnedTimers.add(ev.id);
+    if (pinnedTimers.has(ev.id) && !pipWindow) openPip(); // debe llamarse al pulsar: el navegador lo exige
+    else paintPip(true);
+    paintSidePanel(true);
+    renderGrid();
+  }
+
+  async function openPip() {
+    try {
+      pipWindow = await window.documentPictureInPicture.requestWindow({ width: 280, height: 56, disallowReturnToOpener: true }); // sin el botón de volver a la pestaña
+    } catch {
+      pipWindow = null;
+      pinnedTimers.clear();
+      paintSidePanel(true);
+      renderGrid();
+      return;
+    }
+    const doc = pipWindow.document;
+    doc.title = "Flucti";
+    doc.documentElement.lang = document.documentElement.lang;
+    for (const node of document.querySelectorAll('link[rel="stylesheet"], style')) {
+      const copy = node.cloneNode(true);
+      if (copy.tagName === "LINK") copy.href = node.href; // con la dirección completa
+      doc.head.append(copy);
+    }
+    doc.body.className = "pip-body";
+    pipWindow.setInterval(tickTimers, 1000); // la ventana flotante no se frena aunque Flucti quede en segundo plano
+    pipWindow.addEventListener("pagehide", () => {
+      pipWindow = null;
+      pipSignature = "";
+      pinnedTimers.clear();
+      paintSidePanel(true);
+      renderGrid();
+    });
+    paintPip(true);
+  }
+
+  // Coloca la ventana flotante donde se haya elegido en Ajustes → General.
+  function placePip() {
+    if (!pipWindow) return;
+    const { v, h: side } = state.settings.timerPlace;
+    const screenInfo = window.screen;
+    const margin = 16;
+    try {
+      // la ventana mide justo lo que los chips: nada más
+      const body = pipWindow.document.body;
+      const frameW = pipWindow.outerWidth - pipWindow.innerWidth;
+      const frameH = pipWindow.outerHeight - pipWindow.innerHeight;
+      pipWindow.resizeTo(Math.min(560, Math.ceil(body.scrollWidth) + frameW), Math.min(640, Math.ceil(body.scrollHeight) + frameH));
+      const left = screenInfo.availLeft || 0;
+      const top = screenInfo.availTop || 0;
+      const x = side === "left" ? left + margin : side === "center" ? left + Math.round((screenInfo.availWidth - pipWindow.outerWidth) / 2) : left + screenInfo.availWidth - pipWindow.outerWidth - margin;
+      const y = v === "top" ? top + margin : top + screenInfo.availHeight - pipWindow.outerHeight - margin;
+      pipWindow.moveTo(x, y);
+    } catch {
+      /* el navegador no deja mover la ventana */
+    }
+  }
+
+  function paintPip(force) {
+    if (!pipWindow) return;
+    for (const id of [...pinnedTimers]) if (!state.events.some((x) => x.id === id && x.timer)) pinnedTimers.delete(id); // eliminados
+    const items = [...pinnedTimers].map((id) => state.events.find((x) => x.id === id));
+    if (!items.length) {
+      const closing = pipWindow;
+      pipWindow = null;
+      pipSignature = "";
+      closing.close();
+      return;
+    }
+    const signature = items.map((x) => x.id + (x.timer.startedAt ? "r" : "p") + (x.timer.done ? "d" : "") + (x.timer.strict ? "s" : "")).join("|");
+    if (!force && signature === pipSignature) {
+      pipWindow.document.querySelectorAll("[data-timer-id]").forEach((el) => {
+        const ev = items.find((x) => x.id === el.dataset.timerId);
+        if (ev) el.querySelector(".timer-left").textContent = timerLabel(ev);
+      });
+      return;
+    }
+    pipSignature = signature;
+    pipWindow.document.body.replaceChildren(...items.map((ev) => timerChip(ev)));
+    placePip();
+  }
+
   function paintSidePanel(force) {
     const body = $("side-body");
     const timers = state.events.filter(timerActive).sort((a, b) => a.createdAt - b.createdAt);
@@ -1970,45 +2140,8 @@
     }
     sideSignature = signature;
     const open = (ev, date) => openEventDialogForEdit(ev, date); // al editar se llega con un clic
-    const activate = (run) => ({
-      role: "button",
-      tabindex: "0",
-      onclick: run,
-      onkeydown: (event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        run();
-      },
-    });
-    const chip = (ev) => {
-      const running = timerRunning(ev);
-      const label = t(running ? "timer.pause" : "timer.resume");
-      return h(
-        "div",
-        { class: "timer-pill side-chip", dataset: { timerId: ev.id }, ...activate(() => open(ev, ev.values.period.start.date)) }, // el mismo estilo que en la pantalla de inicio
-        h(
-          "div",
-          { class: "timer-info" },
-          h("span", { class: `timer-dot${running ? " is-running" : ""}`, style: isColor(ev.values.color) ? `--ev:${ev.values.color}` : null }),
-          h("span", { class: "timer-name", text: nameOf(ev, eventParams(ev)) }),
-          h("span", { class: "timer-left", text: formatLeft(timerLeft(ev)) })
-        ),
-        !(running && ev.timer.strict)
-          ? h("button", {
-            class: "icon-btn small",
-            type: "button",
-            title: label,
-            "aria-label": label,
-            onclick: (event) => {
-              event.stopPropagation();
-              if (running) pauseTimer(ev);
-              else startTimer(ev);
-            },
-            onkeydown: (event) => event.stopPropagation(),
-          }, icon(running ? "pause" : "play", 20))
-          : ""
-      );
-    };
+    const activate = activateProps;
+    const chip = (ev) => timerChip(ev, { open: () => open(ev, ev.values.period.start.date) });
     const card = (item) => {
       const real = item.ev;
       return h(
@@ -2057,6 +2190,15 @@
       { class: "timer-panel" },
       h("p", { class: "timer-big", dataset: { timer: ev.id }, text: timerLabel(ev) }),
       main,
+      pipSupported() && !ev.recurrence
+        ? h("button", {
+          class: "text-btn",
+          type: "button",
+          text: t(pinnedTimers.has(ev.id) ? "timer.unpin" : "timer.pin"),
+          "aria-pressed": String(pinnedTimers.has(ev.id)),
+          onclick: () => togglePinTimer(ev),
+        })
+        : null,
       active || tm.done
         ? h("button", { class: "text-btn danger", type: "button", text: t("timer.cancel"), onclick: () => askConfirm(t("timer.cancel.title"), name, [{ label: t("timer.cancel"), run: () => resetTimer(ev) }]) })
         : null
@@ -3735,7 +3877,7 @@
      Los controles de parámetros sirven para los de por defecto (los que reciben las listas nuevas) y para
      los de cada lista (en sus opciones). Cada ámbito ("scope") edita solo los suyos.
      ------------------------------------------------------------------------ */
-  let settingsView = null; // null (menú), "params", "lists" o "about"
+  let settingsView = null; // null (menú), "general", "params", "lists" o "about"
   const blankOption = (n = 0) => ({ id: uid(), label: "", color: PALETTE[n % PALETTE.length] });
   const newParamForm = () => ({ name: "", type: "text", options: [blankOption()], once: true, recurring: true, required: false, error: false, editId: null, builtin: false });
   const settingsScope = { list: null, form: null, rerender: () => renderSettings() };
@@ -4382,6 +4524,34 @@
     );
   }
 
+  // Ajustes generales (aquí irán más opciones): por ahora, dónde se ve la ventana flotante de los temporizadores.
+  function generalSection() {
+    const place = state.settings.timerPlace;
+    const pick = (key, label, values) =>
+      dropdown({
+        value: place[key],
+        label,
+        options: values.map((value) => ({ value, label: t(`general.${value}`) })),
+        onChange: (value) => {
+          place[key] = value;
+          saveState();
+          placePip();
+        },
+      });
+    return h(
+      "section",
+      { class: "settings-section" },
+      h("p", { class: "settings-hint", text: t("general.pip.hint") }),
+      pipSupported() ? null : h("p", { class: "settings-hint", text: t("general.pip.unsupported") }),
+      h(
+        "div",
+        { class: "field-group" },
+        h("span", { class: "field-label", text: t("general.pip.label") }),
+        h("div", { class: "repeat-row" }, pick("v", t("general.pip.v"), ["top", "bottom"]), pick("h", t("general.pip.h"), ["left", "center", "right"]))
+      )
+    );
+  }
+
   function settingsMenu() {
     return h("div", { class: "settings-home" }, settingsList(), dataSection());
   }
@@ -4390,7 +4560,7 @@
     return h(
       "div",
       { class: "settings-menu" },
-      ["params", "lists", "about"].map((view) =>
+      ["general", "params", "lists", "about"].map((view) =>
         h(
           "button",
           {
@@ -4405,11 +4575,13 @@
             "span",
             {
               text: t(
-                view === "params"
-                  ? "settings.params"
-                  : view === "lists"
-                    ? "settings.lists"
-                    : "settings.about"
+                view === "general"
+                  ? "settings.general"
+                  : view === "params"
+                    ? "settings.params"
+                    : view === "lists"
+                      ? "settings.lists"
+                      : "settings.about"
               ),
             }
           ),
@@ -4426,22 +4598,26 @@
     }
     $("settings-back").hidden = settingsView === null;
     $("settings-title").textContent =
-      settingsView === "params"
-        ? t("settings.params")
-        : settingsView === "lists"
-          ? t("settings.lists")
-          : settingsView === "about"
-            ? t("settings.about")
-            : t("menu.title");
+      settingsView === "general"
+        ? t("settings.general")
+        : settingsView === "params"
+          ? t("settings.params")
+          : settingsView === "lists"
+            ? t("settings.lists")
+            : settingsView === "about"
+              ? t("settings.about")
+              : t("menu.title");
 
     $("settings-body").replaceChildren(
-      settingsView === "params"
-        ? paramsSection(settingsScope)
-        : settingsView === "lists"
-          ? listsSection()
-          : settingsView === "about"
-            ? aboutSection()
-            : settingsMenu()
+      settingsView === "general"
+        ? generalSection()
+        : settingsView === "params"
+          ? paramsSection(settingsScope)
+          : settingsView === "lists"
+            ? listsSection()
+            : settingsView === "about"
+              ? aboutSection()
+              : settingsMenu()
     );
   }
 

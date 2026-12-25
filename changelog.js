@@ -348,6 +348,23 @@ const CHANGELOG = [
             en: "A side menu has been added to the right side of the time screen, where active periods and timers are displayed. Some style bugs have also been fixed.",
             de: "Ein seitliches Menü wurde rechts auf dem Zeitbildschirm hinzugefügt, wo aktive Perioden und Timer angezeigt werden. Einige Stilfehler wurden ebenfalls behoben.",
         },
+        open: false,
+    },
+    {
+        version: "v.0.4.3-beta",
+        date: "25/12/2026",
+        title: {
+            es: "Pin de los temporizadores activos en una ventana emergente",
+            ca: "Pin dels temporitzadors actius en una finestra emergent",
+            en: "Pinned active timers in a popup window",
+            de: "Gepinnte aktive Timer in einem Popup-Fenster",
+        },
+        body: {
+            es: "Ahora puedes hacer pin de los temporizadores activos en una ventana emergente, para que siempre estén visibles mientras trabajas en otras tareas. También se han solucionado algunos errores de estilo.",
+            ca: "Ara pots fer pin dels temporitzadors actius en una finestra emergent, perquè sempre estiguin visibles mentre treballes en altres tasques. També s'han solucionat alguns errors d'estil.",
+            en: "You can now pin active timers in a popup window, so they remain visible while you work on other tasks. Some style bugs have also been fixed.",
+            de: "Sie können aktive Timer in einem Popup-Fenster anheften, sodass sie während der Arbeit an anderen Aufgaben sichtbar bleiben. Einige Stilfehler wurden ebenfalls behoben.",
+        },
         open: true,
     }
 ];

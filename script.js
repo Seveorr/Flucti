@@ -767,6 +767,7 @@
     view = next;
     const inTasks = next === "tasks";
     document.body.classList.toggle("view-tasks", inTasks);
+    document.dispatchEvent(new CustomEvent("flucti:view", { detail: inTasks ? "tasks" : "home" })); // tasks.js cierra el menú lateral al ir a las listas
     homeSection.inert = inTasks;
     clearTimeout(openTimer);
     if (inTasks) openTimer = setTimeout(() => tasksSection.classList.add("open"), openDelay); // las listas aparecen al pasar de la mitad

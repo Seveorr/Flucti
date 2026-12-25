@@ -2869,30 +2869,7 @@ body.side-open .time {
   font-size: calc(var(--text-time) * 0.66);
 }
 
-.scroll-hint {
-  transition: color 0.2s var(--ease), opacity 0.4s var(--ease), left 0.3s ease;
-}
-
-body.side-open .scroll-hint {
-  left: calc((100% - var(--side-w)) / 2); /* centrada en lo que queda de la hora */
-}
-
-/* El redondeo de abajo a la derecha (el de la hoja de tareas que asoma) llega hasta donde empieza el menú lateral */
-.tasks {
-  transition: transform var(--move) var(--move-ease), border-radius var(--move) var(--move-ease), right var(--move) var(--move-ease);
-}
-
-.tasks.open {
-  transition: transform var(--move) var(--move-ease), border-radius var(--move) var(--move-ease), right var(--move) var(--move-ease), background-color 1.2s var(--ease);
-}
-
-body.side-open:not(.view-tasks) .tasks {
-  right: var(--side-w);
-}
-
 html.side-resizing .home,
-html.side-resizing .tasks,
-html.side-resizing .scroll-hint,
 html.side-resizing .side-handle,
 html.side-resizing .side-panel {
   transition: none;
@@ -2914,7 +2891,7 @@ html.side-resizing .side-panel {
   cursor: pointer;
   pointer-events: auto;
   transition: right 0.3s ease;
-  z-index: 3;
+  z-index: 1; /* como el panel, por debajo de la hoja de tareas (que va después y asoma por encima) */
 }
 
 .side-handle::before {
@@ -2955,12 +2932,19 @@ body.side-open .side-handle {
   transform: translateX(100%);
   visibility: hidden;
   transition: transform 0.3s ease, visibility 0.3s;
-  z-index: 2;
+  z-index: 1;
 }
 
 body.side-open .side-panel {
   transform: none;
   visibility: visible;
+}
+
+/* En las tareas, la hoja los tapa: se ocultan cuando termina de subir */
+body.view-tasks .side-panel,
+body.view-tasks .side-handle {
+  visibility: hidden;
+  transition: visibility 0s linear var(--move);
 }
 
 .side-body {
@@ -3042,4 +3026,47 @@ body.side-open .side-panel {
 .side-period-time {
   font-size: var(--text-s);
   opacity: 0.7;
+}
+
+/* Temporizadores fuera de Flucti */
+.icon-btn.is-on {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+.timer-pill.pip-chip {
+  box-sizing: border-box;
+  justify-content: space-between;
+  max-width: 24rem;
+}
+
+.pip-chip .timer-info {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.pip-chip .timer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* La ventana flotante es solo el chip: sin título, ni márgenes de más (el marco de la ventana lo pone el navegador) */
+.pip-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.3rem;
+  width: max-content;
+  height: auto; /* el cuerpo normal ocupa toda la ventana: aquí, solo lo que miden los chips */
+  min-width: 0;
+  margin: 0;
+  padding: 0.3rem;
+  overflow: hidden;
+  color: #f3f4f6;
+  background: #181a1f;
+  --ink: #f3f4f6;
+  --muted: #9ca3af;
+  --accent: #6ea8fe;
 }
