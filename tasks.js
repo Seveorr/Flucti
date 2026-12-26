@@ -153,7 +153,7 @@
       id,
       kind,
       name,
-      ...(kind === "schedule" ? { days: 1, fullDays: 7, step: { n: 1, unit: "day" }, bigStep: { n: 1, unit: "month" }, showPast: true, showDoneTimers: true, height: 0, hour: 0, taskLayout: null } : {}), // días a la vez (en el menú y ampliado), cuánto mueven la flecha simple y la doble, alto del bloque y alto de una hora en rem (0 = el de siempre); taskLayout: aspecto de las tareas en sus períodos (null = el de siempre)
+      ...(kind === "schedule" ? { days: 1, fullDays: 7, step: { n: 1, unit: "day" }, bigStep: { n: 1, unit: "month" }, showPast: true, showDoneTimers: true, alarm: "default", height: 0, hour: 0, taskLayout: null } : {}), // días a la vez (en el menú y ampliado), cuánto mueven la flecha simple y la doble, alto del bloque y alto de una hora en rem (0 = el de siempre); taskLayout: aspecto de las tareas en sus períodos (null = el de siempre)
       links: [],
       filter: { match: "all", groups: [] },
       hidden: false,
@@ -416,6 +416,7 @@
             bigStep: normalizeStep(l.bigStep, { n: 1, unit: "month" }),
             showPast: l.showPast !== false, // ver los períodos que ya han pasado
             showDoneTimers: l.showDoneTimers !== false, // ver los temporizadores terminados o pasados
+            alarm: typeof l.alarm === "string" && l.alarm ? l.alarm : "default", // la alarma de sus temporizadores: "default", "none" o una de las cargadas
             height: Number.isFinite(l.height) && l.height >= 8 && l.height <= 90 ? l.height : 0,
             hour: Number.isFinite(l.hour) && l.hour >= 1.5 && l.hour <= 12 ? l.hour : 0,
             taskLayout: normalizeTaskLayout(l.taskLayout),
@@ -1852,12 +1853,19 @@
 
   function tickTimers() {
     let finished = false;
+    let ringing = null;
     for (const ev of state.events) {
       if (!ev.timer || !ev.timer.startedAt || timerLeft(ev) > 0) continue;
+      const late = Date.now() - (ev.timer.startedAt + ev.timer.seconds * 1000 - ev.timer.elapsed); // cuánto hace que acabó
       ev.timer.elapsed = ev.timer.seconds * 1000;
       ev.timer.startedAt = null;
       ev.timer.done = true;
       finished = true;
+      if (late < 5000) ringing = state.lists.find((l) => l.id === ev.scheduleId); // si acabó con Flucti cerrado, ya no suena
+    }
+    if (ringing) {
+      playAlarm(ringing.alarm);
+      ringing = null;
     }
     if (finished) {
       saveState();
@@ -2158,6 +2166,338 @@
       section(t("side.periods"), periods.map(card)),
       timers.length || periods.length ? "" : h("p", { class: "side-empty", text: t("side.empty") })
     );
+  }
+
+  /* ------------------------------------------------------------------------
+     Alarmas: al acabar un temporizador suena la de su horario. Por defecto, "pip pip pip"; se pueden cargar otras (archivos de
+     audio) desde las opciones de un horario, y son las mismas para todos los horarios. Se guardan solo en este navegador, aparte
+     de los datos (y no entran en la copia de seguridad).
+     ------------------------------------------------------------------------ */
+  const ALARMS_KEY = "flucti:alarms:v1";
+  const ALARM_MAX_BYTES = 1024 * 1024;
+  // Un pitido: tono (Hz), duración (s), volumen (0–1) y pausa que le sigue (s). Una alarma es un archivo de audio (data) o una
+  // secuencia de pitidos (beeps) que se repite "repeat" veces.
+  const clampNumber = (value, min, max, fallback) => (Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback);
+  const normalizeBeep = (b) => ({ f: clampNumber(b && b.f, 100, 4000, 988), d: clampNumber(b && b.d, 0.03, 2, 0.15), v: clampNumber(b && b.v, 0.02, 1, 0.35), gap: clampNumber(b && b.gap, 0, 2, 0.13) });
+  let alarms = (() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(ALARMS_KEY));
+      if (!Array.isArray(raw)) return [];
+      const out = [];
+      for (const a of raw) {
+        if (!a || typeof a.id !== "string" || typeof a.name !== "string") continue;
+        if (typeof a.data === "string" && a.data.startsWith("data:audio")) out.push({ id: a.id, name: a.name, data: a.data });
+        else if (Array.isArray(a.beeps) && a.beeps.length) out.push({ id: a.id, name: a.name, beeps: a.beeps.slice(0, 16).map(normalizeBeep), repeat: Math.min(9, Math.max(1, Math.floor(a.repeat) || 1)) });
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  })();
+  const saveAlarms = () => {
+    try {
+      localStorage.setItem(ALARMS_KEY, JSON.stringify(alarms));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  // Los navegadores solo dejan sonar tras una interacción: se prepara el audio con el primer toque o tecla.
+  let audioContext = null;
+  const unlockAudio = () => {
+    try {
+      audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioContext.state === "suspended") audioContext.resume();
+    } catch {
+      /* sin audio */
+    }
+  };
+  ["pointerdown", "keydown"].forEach((type) => window.addEventListener(type, unlockAudio, { once: true, capture: true }));
+
+  // Suena una secuencia de pitidos (repetida "repeat" veces, con una pausa entre repeticiones).
+  function playPattern(steps, repeat = 1) {
+    unlockAudio();
+    if (!audioContext) return;
+    let at = audioContext.currentTime + 0.05;
+    for (let round = 0; round < repeat; round++) {
+      for (const step of steps) {
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.type = "sine";
+        osc.frequency.value = step.f;
+        const edge = Math.min(0.02, step.d / 4);
+        gain.gain.setValueAtTime(0, at);
+        gain.gain.linearRampToValueAtTime(step.v, at + edge);
+        gain.gain.setValueAtTime(step.v, at + step.d - edge);
+        gain.gain.linearRampToValueAtTime(0, at + step.d);
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.start(at);
+        osc.stop(at + step.d + 0.02);
+        at += step.d + step.gap;
+      }
+      at += 0.5; // entre repeticiones
+    }
+  }
+
+  const DEFAULT_BEEPS = [0, 1, 2].map(() => ({ f: 988, d: 0.14, v: 0.35, gap: 0.14 })); // "pip pip pip"
+  const playBeeps = () => playPattern(DEFAULT_BEEPS);
+
+  let playing = null;
+  function playAlarm(id) {
+    if (id === "none") return;
+    const custom = alarms.find((a) => a.id === id);
+    if (!custom) return playBeeps(); // "default", o una alarma que ya no está
+    if (custom.beeps) return playPattern(custom.beeps, custom.repeat);
+    if (playing) playing.pause();
+    playing = new Audio(custom.data);
+    playing.play().catch(() => playBeeps()); // si el archivo no suena, la de siempre
+  }
+
+  // Opciones del editor de pitidos.
+  const BEEP_TONES = [["low", 587], ["mid", 988], ["high", 1319], ["top", 1760]];
+  const BEEP_LENGTHS = [["short", 0.12], ["medium", 0.25], ["long", 0.5]];
+  const BEEP_VOLUMES = [["soft", 0.12], ["normal", 0.35], ["loud", 0.7]];
+  const BEEP_PAUSES = [["none", 0.04], ["short", 0.12], ["normal", 0.25], ["long", 0.6]];
+  // el valor de la lista más cercano al que tiene el pitido (por si viene de otro sitio)
+  const nearest = (table, value) => String(table.reduce((best, item) => (Math.abs(item[1] - value) < Math.abs(best[1] - value) ? item : best))[1]);
+
+  // Elegir la alarma de un horario, probarla, cargar otras (compartidas entre todos los horarios) o crear una con pitidos.
+  function alarmField(list) {
+    const host = h("div", { class: "field-group" });
+    let message = "";
+    let editing = null; // la alarma de pitidos que se está creando o editando: { id, name, beeps, repeat }
+
+    // El editor de pitidos: una fila por pitido (tono, duración, volumen y pausa), cuántas veces se repite y el nombre.
+    const editorNode = () => {
+      const e = editing;
+      const pick = (table, key, step, i, label) =>
+        dropdown({
+          value: nearest(table, step[key]),
+          label: `${label} ${i + 1}`,
+          options: table.map(([name, value]) => ({ value: String(value), label: t(`beep.${key}.${name}`) })),
+          onChange: (value) => {
+            step[key] = Number(value);
+          },
+        });
+      const rows = e.beeps.map((step, i) =>
+        h(
+          "div",
+          { class: "beep-row" },
+          h("span", { class: "beep-n", text: String(i + 1) }),
+          pick(BEEP_TONES, "f", step, i, t("beep.tone")),
+          pick(BEEP_LENGTHS, "d", step, i, t("beep.length")),
+          pick(BEEP_VOLUMES, "v", step, i, t("beep.volume")),
+          pick(BEEP_PAUSES, "gap", step, i, t("beep.pause")),
+          e.beeps.length > 1
+            ? h("button", {
+              class: "icon-btn small",
+              type: "button",
+              title: `${t("beep.remove")} ${i + 1}`,
+              "aria-label": `${t("beep.remove")} ${i + 1}`,
+              onclick: () => {
+                e.beeps.splice(i, 1);
+                paint();
+              },
+            }, icon("close", 18))
+            : ""
+        )
+      );
+      return h(
+        "div",
+        { class: "beep-editor" },
+        h("input", {
+          class: "field",
+          type: "text",
+          maxlength: 40,
+          value: e.name,
+          placeholder: t("beep.name"),
+          "aria-label": t("beep.name"),
+          oninput: (event) => (e.name = event.target.value),
+        }),
+        h("div", { class: "beep-head" }, ...["f", "d", "v", "gap"].map((key) => h("span", { text: t(`beep.${{ f: "tone", d: "length", v: "volume", gap: "pause" }[key]}`) }))),
+        ...rows,
+        h(
+          "div",
+          { class: "repeat-row" },
+          h("button", {
+            class: "text-btn",
+            type: "button",
+            text: t("beep.add"),
+            disabled: e.beeps.length >= 16,
+            onclick: () => {
+              e.beeps.push(normalizeBeep(e.beeps[e.beeps.length - 1]));
+              paint();
+            },
+          }),
+          h("label", { class: "timer-part" }, h("span", { text: t("beep.repeat") }), h("input", {
+            class: "field narrow",
+            type: "number",
+            min: 1,
+            max: 9,
+            inputmode: "numeric",
+            value: e.repeat,
+            "aria-label": t("beep.repeat"),
+            oninput: (event) => (e.repeat = Math.min(9, Math.max(1, Math.floor(Number(event.target.value)) || 1))),
+          }))
+        ),
+        h(
+          "div",
+          { class: "repeat-row" },
+          h("button", { class: "text-btn", type: "button", text: t("alarm.test"), onclick: () => playPattern(e.beeps.map(normalizeBeep), e.repeat) }),
+          h("button", {
+            class: "primary-btn",
+            type: "button",
+            text: t("beep.save"),
+            onclick: () => {
+              const name = e.name.trim();
+              if (!name) {
+                message = t("beep.error.name");
+                return paint();
+              }
+              const saved = { id: e.id || uid(), name: name.slice(0, 40), beeps: e.beeps.map(normalizeBeep), repeat: e.repeat };
+              const before = alarms;
+              alarms = e.id ? alarms.map((a) => (a.id === e.id ? saved : a)) : [...alarms, saved];
+              if (!saveAlarms()) {
+                alarms = before;
+                message = t("alarm.error.save");
+                return paint();
+              }
+              list.alarm = saved.id; // la recién guardada queda elegida
+              saveState();
+              editing = null;
+              message = "";
+              paint();
+            },
+          }),
+          h("button", {
+            class: "text-btn",
+            type: "button",
+            text: t("beep.cancel"),
+            onclick: () => {
+              editing = null;
+              message = "";
+              paint();
+            },
+          })
+        )
+      );
+    };
+
+    const paint = () => {
+      const options = [
+        { value: "default", label: t("alarm.default") },
+        { value: "none", label: t("alarm.none") },
+        ...alarms.map((a) => ({ value: a.id, label: a.name })),
+      ];
+      const current = options.some((o) => o.value === list.alarm) ? list.alarm : "default";
+      const file = h("input", {
+        type: "file",
+        accept: "audio/*",
+        hidden: true,
+        onchange: (event) => {
+          const chosen = event.target.files && event.target.files[0];
+          event.target.value = "";
+          if (!chosen) return;
+          if (!chosen.type.startsWith("audio/")) message = t("alarm.error.type");
+          else if (chosen.size > ALARM_MAX_BYTES) message = t("alarm.error.size");
+          else {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const alarm = { id: uid(), name: chosen.name.replace(/\.[^.]+$/, "").slice(0, 40) || t("alarm.default"), data: String(reader.result) };
+              alarms.push(alarm);
+              if (saveAlarms()) {
+                list.alarm = alarm.id; // la recién cargada queda elegida
+                saveState();
+                message = "";
+              } else {
+                alarms = alarms.filter((a) => a.id !== alarm.id);
+                message = t("alarm.error.save");
+              }
+              paint();
+            };
+            reader.readAsDataURL(chosen);
+            return;
+          }
+          paint();
+        },
+      });
+      host.replaceChildren(
+        h("span", { class: "field-label", text: t("alarm.label") }),
+        h(
+          "div",
+          { class: "repeat-row" },
+          dropdown({
+            value: current,
+            label: t("alarm.label"),
+            options,
+            onChange: (value) => {
+              list.alarm = value;
+              saveState();
+            },
+          }),
+          h("button", { class: "text-btn", type: "button", text: t("alarm.test"), onclick: () => playAlarm(list.alarm) })
+        ),
+        ...alarms.map((a) =>
+          h(
+            "div",
+            { class: "repeat-row alarm-row" },
+            h("span", { class: "alarm-name", text: a.name }),
+            a.beeps
+              ? h("button", {
+                class: "text-btn",
+                type: "button",
+                text: t("beep.edit"),
+                onclick: () => {
+                  editing = { id: a.id, name: a.name, beeps: a.beeps.map((b) => ({ ...b })), repeat: a.repeat };
+                  paint();
+                },
+              })
+              : "",
+            h("button", {
+              class: "icon-btn small",
+              type: "button",
+              title: `${t("alarm.remove")}: ${a.name}`,
+              "aria-label": `${t("alarm.remove")}: ${a.name}`,
+              onclick: () => {
+                alarms = alarms.filter((x) => x.id !== a.id);
+                saveAlarms();
+                state.lists.forEach((l) => {
+                  if (l.alarm === a.id) l.alarm = "default"; // los horarios que la usaban vuelven a la de siempre
+                });
+                if (editing && editing.id === a.id) editing = null;
+                saveState();
+                paint();
+              },
+            }, icon("trash", 18))
+          )
+        ),
+        file,
+        ...(editing
+          ? [editorNode()]
+          : [
+            h(
+              "div",
+              { class: "repeat-row" },
+              h("button", { class: "text-btn", type: "button", text: t("alarm.load"), onclick: () => file.click() }),
+              h("button", {
+                class: "text-btn",
+                type: "button",
+                text: t("beep.create"),
+                onclick: () => {
+                  editing = { id: null, name: `${t("beep.default.name")} ${alarms.filter((a) => a.beeps).length + 1}`, beeps: DEFAULT_BEEPS.map((b) => ({ ...b })), repeat: 1 };
+                  paint();
+                },
+              })
+            ),
+          ]),
+        h("p", { class: "settings-hint", text: t("alarm.hint") }),
+        ...(message ? [h("p", { class: "form-error", role: "alert", text: message })] : []) // (replaceChildren escribiría "null" si se le pasa null)
+      );
+    };
+    paint();
+    return host;
   }
 
   // Los controles de un temporizador a pantalla completa.
@@ -5289,6 +5629,7 @@
       stepField("bigStep", t("sched.bigStep.label")),
       toggle("showPast", t("sched.showPast")),
       toggle("showDoneTimers", t("sched.showDoneTimers")),
+      alarmField(list),
     ];
   }
 

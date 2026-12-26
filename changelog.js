@@ -365,6 +365,23 @@ const CHANGELOG = [
             en: "You can now pin active timers in a popup window, so they remain visible while you work on other tasks. Some style bugs have also been fixed.",
             de: "Sie können aktive Timer in einem Popup-Fenster anheften, sodass sie während der Arbeit an anderen Aufgaben sichtbar bleiben. Einige Stilfehler wurden ebenfalls behoben.",
         },
+        open: false,
+    },
+    {
+        version: "v.0.4.4-beta",
+        date: "27/12/2026",
+        title: {
+            es: "Alarmas para los temporizadores",
+            ca: "Alarmes per als temporitzadors",
+            en: "Alarms for timers",
+            de: "Alarmen für Timer",
+        },
+        body: {
+            es: "Ahora puedes configurar alarmas para cuando acaben los temporizadores, crear las tuyas o cargarlas desde tu dispositivo.",
+            ca: "Ara pots configurar alarmes per quan acabin els temporitzadors, crear les teves o carregar-les des del teu dispositiu.",
+            en: "You can now set alarms for when timers finish, create your own or load them from your device.",
+            de: "Sie können jetzt Alarme für Timer festlegen, eigene erstellen oder sie von Ihrem Gerät laden.",
+        },
         open: true,
     }
 ];
