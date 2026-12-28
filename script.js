@@ -419,7 +419,7 @@
     return blend(colors, palette(WEATHER_PALETTE[weather.kind]), strength * day);
   }
 
-  function getSky(date) {
+  function getSky(date, ignoreWeather) {
     const p = activePlace();
     const { elevation, hourAngle, halfDay } = sunPosition(date, p.lat, p.lon);
     const morning = hourAngle < 0;
@@ -432,7 +432,7 @@
 
     const greetingKey = elevation > SUN_HORIZON ? (morning ? "greeting.morning" : "greeting.afternoon") : "greeting.night";
     const phase = elevation > GOLD_TOP ? "day" : elevation > BLUE_HOUR_TOP ? "gold" : elevation > NIGHT_END ? "blue" : "night";
-    return { greetingKey, phase, colors: withWeather(colors, elevation) };
+    return { greetingKey, phase, colors: ignoreWeather ? colors : withWeather(colors, elevation) };
   }
 
   // Favicon: un círculo de color según la fase del día (azul, naranja, violeta, negro).
@@ -721,11 +721,13 @@
       lastMinute = minute;
       skyDirty = false;
 
-      const sky = getSky(now);
+      // Color de fondo (Ajustes → General): el sol (sin el tiempo), el cielo (sol y tiempo, como siempre), blanco o negro.
+      const mode = Flucti.background || "sky";
+      const sky = getSky(now, mode !== "sky");
       greetingKey = sky.greetingKey;
       setFavicon(FAVICON_EMOJI[sky.phase]);
-      applyColors(sky.colors);
-      fx.setWeather(activeWeather());
+      applyColors(mode === "white" ? deriveTheme(hexToLab("#ffffff")) : mode === "black" ? deriveTheme(hexToLab("#000000")) : sky.colors);
+      fx.setWeather(mode === "sky" ? activeWeather() : null);
     }
 
     if (greetingKey) {
@@ -733,6 +735,11 @@
       if (greetingEl.textContent !== greeting) greetingEl.textContent = greeting;
     }
   }
+
+  Flucti.refreshSky = () => {
+    skyDirty = true;
+    updateClock();
+  };
 
   // Se sincroniza con el cambio de segundo para que el reloj no se retrase.
   function tick() {

@@ -189,6 +189,14 @@
         v: place && (place.v === "top" || place.v === "bottom") ? place.v : "bottom",
         h: place && ["left", "center", "right"].includes(place.h) ? place.h : "right",
       },
+      // copia de seguridad automática en un archivo: cada n minutos, horas o días
+      backup: {
+        enabled: Boolean(raw && raw.backup && raw.backup.enabled),
+        n: raw && raw.backup && Number.isInteger(raw.backup.n) && raw.backup.n >= 1 && raw.backup.n <= 999 ? raw.backup.n : 30,
+        unit: raw && raw.backup && ["minute", "hour", "day"].includes(raw.backup.unit) ? raw.backup.unit : "minute",
+      },
+      // color de fondo de la aplicación: "sun" (sigue al sol), "sky" (al cielo: sol y tiempo, como siempre), "white" o "black"
+      background: raw && ["sun", "sky", "white", "black"].includes(raw.background) ? raw.background : "sky",
     };
   }
 
@@ -578,6 +586,7 @@
   }
 
   let state = loadState();
+  Flucti.background = state.settings.background; // script.js lo usa para el color de fondo
 
   // Historial para deshacer (Ctrl+Z) y rehacer (Ctrl+Mayús+Z): una copia de los datos tras cada cambio.
   const HISTORY_LIMIT = 100;
@@ -1909,7 +1918,9 @@
   let sideJustResized = false;
   $("side-handle").addEventListener("pointerdown", (event) => {
     if (!sideOpen || (event.button !== undefined && event.button > 0)) return;
+    event.preventDefault(); // sin selección de texto ni arrastres del navegador mientras se mueve
     const startX = event.clientX;
+    const grab = event.clientX - $("side-panel").getBoundingClientRect().left; // la barra está a la izquierda del borde: se arrastra desde donde se agarró, sin saltos
     let moved = false;
     const move = (e) => {
       if (!moved && Math.abs(e.clientX - startX) < 4) return;
@@ -1917,7 +1928,7 @@
         moved = true;
         document.documentElement.classList.add("side-resizing");
       }
-      sideFraction = Math.min(0.6, Math.max(0.2, (window.innerWidth - e.clientX) / window.innerWidth));
+      sideFraction = Math.min(0.6, Math.max(0.2, (window.innerWidth - (e.clientX - grab)) / window.innerWidth));
       applySideWidth();
     };
     const end = () => {
@@ -3281,13 +3292,21 @@
     placeCards([...$("lists-grid").querySelectorAll(":scope > .lists-col > *")]);
   }
 
+  // Las listas ocultas, en chips arriba del todo: al pulsar uno se abre esa lista (a pantalla completa).
+  function renderHiddenChips() {
+    const box = $("hidden-chips");
+    const hidden = state.lists.filter((l) => l.hidden);
+    box.hidden = !hidden.length;
+    box.replaceChildren(...hidden.map((l) => h("button", { class: "hidden-chip", type: "button", text: listName(l), title: t("list.hidden.open"), onclick: () => openFull(l.id) })));
+  }
+
   function renderGrid(enteringId) {
     rendering = true;
     state.lists.forEach((l) => l.kind === "linked" && syncLinkedParams(l)); // por si cambiaron los parámetros de sus orígenes
     const restore = focusedKey;
     inputs.clear();
     newListInput = null;
-    const open = expandedId && visibleLists().find((l) => l.id === expandedId);
+    const open = expandedId && state.lists.find((l) => l.id === expandedId); // también una oculta (se abre desde su chip)
     if (expandedId && !open) {
       // la lista abierta se ocultó o se eliminó: se vuelve a la rejilla
       expandedId = null;
@@ -3312,6 +3331,11 @@
       const cards = [...visibleLists().map((list) => buildCard(list, enteringId)), newListCard()];
       $("lists-grid").replaceChildren(h("div", { class: "lists-col" }), h("div", { class: "lists-col" }));
       placeCards(cards);
+    }
+    renderHiddenChips();
+    if (Flucti.background !== state.settings.background) {
+      Flucti.background = state.settings.background; // por si cambió con una importación o al deshacer
+      if (Flucti.refreshSky) Flucti.refreshSky();
     }
     rendering = false;
     restoreSchedScroll();
@@ -3415,7 +3439,7 @@
     const host = h("div", { class: "recurrence" });
 
     // ¿Se repite la tarea ese día? (la fecha final solo puede ser uno de los días en que se repite: desde la primera vez)
-    const startDate = () => (draft.values.date && draft.values.date.date) || todayString();
+    const startDate = () => (draft.values.date && draft.values.date.date) || (draft.values.period && draft.values.period.start.date) || todayString();
     const repeatsOn = (date) => {
       const probe =
         rec.mode === "weekdays"
@@ -3606,7 +3630,7 @@
   // Sirve para los períodos y para los temporizadores.
   function repeatControls() {
     const repeatHost = h("div", { class: "period-repeat" });
-    const paintRepeat = () => repeatHost.replaceChildren(...(draft.repeats ? [recurrenceControl()] : []));
+    const paintRepeat = () => repeatHost.replaceChildren(...(draft.repeats ? [recurrenceControl(true)] : [])); // también con final: para siempre, hasta una fecha o un número de veces
     const repeat = h(
       "label",
       { class: "check-row" },
@@ -3969,7 +3993,7 @@
       scheduleId: list.id,
       kind: "once",
       values: { [refOf(list.params)]: targetName(from), period: { start, end, allDay: Boolean(allDay) } },
-      recurrence: { mode: "interval", every: 1, unit: "week", days: [] },
+      recurrence: { mode: "interval", every: 1, unit: "week", days: [], end: "never" },
       repeats: false,
       timer: null, // null: un período; si no, un temporizador { h, m, s, strict }
       showErrors: false,
@@ -3998,12 +4022,11 @@
         period: ev.recurrence ? { ...clone(own), start: { ...own.start, date: day }, end: { ...own.end, date: addDays(day, diffDays(own.end.date, own.start.date)) } } : clone(own),
       },
       timer: ev.timer ? { h: Math.floor(ev.timer.seconds / 3600), m: Math.floor((ev.timer.seconds % 3600) / 60), s: ev.timer.seconds % 60, strict: ev.timer.strict } : null,
-      recurrence: ev.recurrence ? { days: [], ...clone(ev.recurrence) } : { mode: "interval", every: 1, unit: "week", days: [] },
+      recurrence: ev.recurrence ? { days: [], ...clone(ev.recurrence), end: ev.recurrence.until ? "until" : "never" } : { mode: "interval", every: 1, unit: "week", days: [], end: "never" },
       repeats: Boolean(ev.recurrence),
       showErrors: false,
       editingTaskId: ev.id,
       occurrence: date || ev.values.period.start.date, // la repetición desde la que se abrió
-      until: ev.recurrence && ev.recurrence.until,
       exceptions: [...ev.exceptions],
       taskIds: [...ev.taskIds],
       listIds: [...ev.listIds],
@@ -4019,6 +4042,24 @@
     Flucti.openDialog($("task-dialog"));
   }
 
+  // El último día de repetición que no pasa de "until" (como mínimo, el primero).
+  function snapUntil(recurrence, until) {
+    let last = until;
+    for (let i = 0; i < 4000 && last > recurrence.anchor && !occursOn(recurrence, last); i++) last = addDays(last, -1);
+    return last >= recurrence.anchor ? last : recurrence.anchor;
+  }
+
+  // La fecha de la repetición número n (la primera es la del inicio).
+  function nthOccurrence(recurrence, n) {
+    let date = recurrence.anchor;
+    let found = 0;
+    for (let i = 0; i < 40000; i++) {
+      if (occursOn(recurrence, date) && ++found === n) return date;
+      date = addDays(date, 1);
+    }
+    return date;
+  }
+
   const ruleKey = (rec) => (rec ? JSON.stringify([rec.mode, rec.every || 0, rec.unit || "", rec.days || []]) : "");
 
   // El período tal como lo deja el formulario (para un período que se repite, el de la repetición abierta).
@@ -4030,7 +4071,8 @@
         ? { mode: "weekdays", days: [...rec.days].sort((a, b) => a - b), anchor: values.period.start.date }
         : { mode: "interval", every: Math.floor(rec.every), unit: rec.unit, anchor: values.period.start.date }
       : null;
-    if (recurrence && draft.until && draft.until >= recurrence.anchor) recurrence.until = draft.until; // lo ya eliminado se conserva
+    if (recurrence && rec.end === "until" && rec.until) recurrence.until = snapUntil(recurrence, rec.until); // hasta esa fecha, o el último día de repetición anterior
+    else if (recurrence && rec.end === "count" && rec.count >= 1) recurrence.until = nthOccurrence(recurrence, Math.min(999, Math.floor(rec.count))); // "N veces" acaba en la repetición N
     const previous = draft.editingTaskId ? state.events.find((x) => x.id === draft.editingTaskId) : null;
     let timer = null;
     if (draft.timer) {
@@ -4781,9 +4823,10 @@
   let pendingImport = null; // dades llegides d'un fitxer, a l'espera que l'usuari ho confirmi
   let dataMessage = null; // { text, error } sota els botons
 
+  const exportPayload = () => ({ app: BACKUP_APP, format: BACKUP_FORMAT, exportedAt: new Date().toISOString(), language: I18n.current().code, data: state });
+
   function exportData() {
-    const payload = { app: BACKUP_APP, format: BACKUP_FORMAT, exportedAt: new Date().toISOString(), language: I18n.current().code, data: state };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(exportPayload(), null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = h("a", { href: url, download: `flucti-${toDateString(Flucti.now())}.json` });
     document.body.append(link);
@@ -4793,6 +4836,104 @@
     dataMessage = { text: t("data.exported") };
     renderSettings();
   }
+
+  /* ------------------------------------------------------------------------
+     Copia de seguridad automática: se elige un archivo una vez y Flucti lo reescribe cada cierto tiempo (el mismo archivo, sin
+     crear otros nuevos). Usa la API de archivos del navegador, así que solo en navegadores basados en Chromium; el permiso para
+     escribir lo puede volver a pedir el navegador al abrir Flucti.
+     ------------------------------------------------------------------------ */
+  const AUTO_KEY = "flucti:autobackup:v1";
+  const autoSupported = () => "showSaveFilePicker" in window;
+  let autoMeta = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(AUTO_KEY));
+      return saved && typeof saved === "object" ? { last: Number(saved.last) || 0, name: String(saved.name || "") } : { last: 0, name: "" };
+    } catch {
+      return { last: 0, name: "" };
+    }
+  })();
+  const saveAutoMeta = () => {
+    try {
+      localStorage.setItem(AUTO_KEY, JSON.stringify(autoMeta));
+    } catch {
+      /* sin almacenamiento disponible */
+    }
+  };
+  let autoHandle = null;
+  let autoStatus = ""; // "", "ok", "permission" o "error"
+  let autoRunning = false;
+
+  // El permiso sobre el archivo se guarda en IndexedDB para no tener que elegirlo en cada visita.
+  const handleStore = (mode, run) =>
+    new Promise((resolve) => {
+      if (!window.indexedDB) return resolve(null);
+      const open = indexedDB.open("flucti", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("kv");
+      open.onerror = () => resolve(null);
+      open.onsuccess = () => {
+        const tx = open.result.transaction("kv", mode);
+        const req = run(tx.objectStore("kv"));
+        tx.oncomplete = () => resolve(req && req.result !== undefined ? req.result : null);
+        tx.onerror = () => resolve(null);
+      };
+    });
+
+  const autoEveryMs = () => state.settings.backup.n * { minute: 60000, hour: 3600000, day: 86400000 }[state.settings.backup.unit];
+
+  async function writeAutoBackup(interactive) {
+    if (!autoHandle) return false;
+    try {
+      const options = { mode: "readwrite" };
+      let granted = (await autoHandle.queryPermission(options)) === "granted";
+      if (!granted && interactive) granted = (await autoHandle.requestPermission(options)) === "granted";
+      if (!granted) {
+        autoStatus = "permission";
+        return false;
+      }
+      const writable = await autoHandle.createWritable();
+      await writable.write(JSON.stringify(exportPayload(), null, 2));
+      await writable.close();
+      autoMeta.last = Date.now();
+      saveAutoMeta();
+      autoStatus = "ok";
+      return true;
+    } catch {
+      autoStatus = "error";
+      return false;
+    }
+  }
+
+  async function pickAutoFile() {
+    try {
+      autoHandle = await window.showSaveFilePicker({ suggestedName: "flucti-copia.json", types: [{ description: "Flucti", accept: { "application/json": [".json"] } }] });
+      autoMeta.name = autoHandle.name;
+      saveAutoMeta();
+      await handleStore("readwrite", (store) => store.put(autoHandle, "backup-handle"));
+      await writeAutoBackup(true);
+    } catch {
+      /* se canceló la elección */
+    }
+    refreshGeneral();
+  }
+
+  const refreshGeneral = () => {
+    if ($("settings-dialog").open && settingsView === "general") renderSettings();
+  };
+
+  async function autoTick() {
+    const backup = state.settings.backup;
+    if (!backup.enabled || !autoHandle || autoRunning || Date.now() - autoMeta.last < autoEveryMs()) return;
+    autoRunning = true;
+    await writeAutoBackup(false);
+    autoRunning = false;
+    refreshGeneral();
+  }
+
+  if (autoSupported()) handleStore("readonly", (store) => store.get("backup-handle")).then((saved) => {
+    autoHandle = saved;
+    autoTick();
+  });
+  setInterval(autoTick, 30000);
 
   // Llegeix i valida un fitxer de còpia. No toca res fins que l'usuari confirma.
   async function readBackup(file) {
@@ -4864,6 +5005,88 @@
     );
   }
 
+  // Copia de seguridad automática: activarla, cada cuánto, qué archivo y cuándo fue la última.
+  function autoBackupField() {
+    const backup = state.settings.backup;
+    if (!autoSupported()) {
+      return h("div", { class: "field-group" }, h("span", { class: "field-label", text: t("general.auto.label") }), h("p", { class: "settings-hint", text: t("general.auto.unsupported") }));
+    }
+    const unitHost = h("div", { class: "repeat-unit" });
+    const paintUnit = () =>
+      unitHost.replaceChildren(dropdown({
+        value: backup.unit,
+        label: t("general.auto.every"),
+        options: ["minute", "hour", "day"].map((unit) => ({ value: unit, label: tn(`general.unit.${unit}`, backup.n) })),
+        onChange: (unit) => {
+          backup.unit = unit;
+          saveState();
+        },
+      }));
+    paintUnit();
+    const status = autoStatus === "permission" ? t("general.auto.permission") : autoStatus === "error" ? t("general.auto.error") : "";
+    const last = autoMeta.last ? t("general.auto.last", { date: new Date(autoMeta.last).toLocaleString(I18n.current().locale) }) : t("general.auto.never");
+    return h(
+      "div",
+      { class: "field-group" },
+      h("span", { class: "field-label", text: t("general.auto.label") }),
+      h(
+        "label",
+        { class: "check-row" },
+        h("input", {
+          type: "checkbox",
+          checked: backup.enabled,
+          onchange: (event) => {
+            backup.enabled = event.target.checked;
+            saveState();
+            if (backup.enabled && !autoHandle) pickAutoFile(); // al activarla se elige el archivo
+          },
+        }),
+        t("general.auto.enable")
+      ),
+      h(
+        "div",
+        { class: "repeat-row" },
+        h("span", { class: "repeat-label", text: t("general.auto.every") }),
+        h("input", {
+          class: "field narrow",
+          type: "number",
+          min: 1,
+          max: 999,
+          inputmode: "numeric",
+          value: backup.n,
+          "aria-label": t("general.auto.every"),
+          oninput: (event) => {
+            const n = Math.floor(Number(event.target.value));
+            if (!(n >= 1 && n <= 999)) return; // mientras se escribe, un valor no válido no se guarda
+            backup.n = n;
+            paintUnit();
+            saveState();
+          },
+        }),
+        unitHost
+      ),
+      h("p", { class: "settings-hint", text: `${autoMeta.name ? `${t("general.auto.file")}: ${autoMeta.name}` : t("general.auto.none")} · ${last}` }),
+      h(
+        "div",
+        { class: "repeat-row" },
+        h("button", { class: "text-btn", type: "button", text: t("general.auto.choose"), onclick: pickAutoFile }),
+        autoHandle
+          ? h("button", {
+            class: "text-btn",
+            type: "button",
+            text: autoStatus === "permission" ? t("general.auto.resume") : t("general.auto.now"),
+            onclick: async () => {
+              await writeAutoBackup(true);
+              refreshGeneral();
+            },
+          })
+          : ""
+      ),
+      status ? h("p", { class: "form-error", role: "alert", text: status }) : null,
+      h("p", { class: "settings-hint", text: t("general.auto.hint") })
+    );
+  }
+
   // Ajustes generales (aquí irán más opciones): por ahora, dónde se ve la ventana flotante de los temporizadores.
   function generalSection() {
     const place = state.settings.timerPlace;
@@ -4881,6 +5104,24 @@
     return h(
       "section",
       { class: "settings-section" },
+      h(
+        "div",
+        { class: "field-group" },
+        h("span", { class: "field-label", text: t("general.bg.label") }),
+        dropdown({
+          value: state.settings.background,
+          label: t("general.bg.label"),
+          options: ["sun", "sky", "white", "black"].map((value) => ({ value, label: t(`general.bg.${value}`) })),
+          onChange: (value) => {
+            state.settings.background = value;
+            Flucti.background = value;
+            saveState();
+            if (Flucti.refreshSky) Flucti.refreshSky();
+          },
+        }),
+        h("p", { class: "settings-hint", text: t("general.bg.hint") })
+      ),
+      autoBackupField(),
       h("p", { class: "settings-hint", text: t("general.pip.hint") }),
       pipSupported() ? null : h("p", { class: "settings-hint", text: t("general.pip.unsupported") }),
       h(
@@ -5894,6 +6135,42 @@
     if (!focusedKey && !Flucti.dragging && [...Flucti.openDialogs].every((d) => d === fullView)) renderGrid(); // la lista a pantalla completa también se refresca
   };
   setInterval(refresh, 60 * 1000);
+
+  /* ------------------------------------------------------------------------
+     Novedades: al entrar tras una actualización, una ventana con lo nuevo (versión, nombre, fecha y descripción del changelog)
+     ------------------------------------------------------------------------ */
+  const localized = (value) => (typeof value === "string" ? value : value[I18n.current().code] || value[LANGUAGES[0].code] || "");
+
+  function showNews() {
+    const SEEN_KEY = "flucti:seen-version:v1";
+    let seen = null;
+    try {
+      seen = localStorage.getItem(SEEN_KEY);
+      localStorage.setItem(SEEN_KEY, Flucti.version);
+    } catch {
+      return;
+    }
+    if (!seen || seen === Flucti.version) return; // la primera vez, o no hay nada nuevo
+    const at = CHANGELOG.findIndex((entry) => localized(entry.version) === seen);
+    const entries = at === -1 ? CHANGELOG.slice(-1) : CHANGELOG.slice(at + 1); // las versiones que se han salido de largo, también
+    if (!entries.length) return;
+    $("news-body").replaceChildren(
+      ...entries.reverse().map((entry) =>
+        h(
+          "section",
+          { class: "news-entry" },
+          h("div", { class: "news-meta" }, h("strong", { text: localized(entry.version) }), h("span", { text: localized(entry.date) })),
+          h("h3", { class: "news-name", text: localized(entry.title) }),
+          h("p", { class: "news-text", text: localized(entry.body) })
+        )
+      )
+    );
+    Flucti.openDialog($("news-dialog"));
+  }
+  $("news-close").addEventListener("click", () => $("news-dialog").close());
+  $("news-ok").addEventListener("click", () => $("news-dialog").close());
+  Flucti.bindDialog($("news-dialog"));
+  setTimeout(showNews, 500);
   setInterval(tickTimers, 1000); // temporizadores en marcha
   tickTimers();
   document.addEventListener("visibilitychange", () => {

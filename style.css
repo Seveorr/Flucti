@@ -2872,7 +2872,24 @@ body.side-open .time {
 html.side-resizing .home,
 html.side-resizing .side-handle,
 html.side-resizing .side-panel {
-  transition: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--side-w);
+  box-sizing: border-box;
+  padding: var(--space-m);
+  overflow-y: auto;
+  pointer-events: auto;
+  /* Con los colores del tema (como la hoja de tareas): el texto siempre tiene contraste con el fondo, claro u oscuro */
+  color: var(--ink);
+  background: color-mix(in srgb, var(--sheet) 94%, transparent);
+  border-left: 1px solid var(--line);
+  backdrop-filter: blur(18px);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.3s ease, visibility 0.3s;
+  z-index: 1;
 }
 
 .side-handle {
@@ -2999,14 +3016,27 @@ body.view-tasks .side-handle {
   gap: 0.1rem 0.8rem;
   padding: 0.7rem 0.9rem;
   cursor: pointer;
-  background: color-mix(in srgb, var(--ev, var(--accent)) 16%, transparent);
-  border-left: 3px solid var(--ev, var(--accent));
+  background: color-mix(in srgb, var(--ev, var(--accent)) 16%, var(--sheet));
+  border-left: 4px solid var(--ev, var(--accent));
   border-radius: var(--radius-m);
 }
 
 .side-period:hover,
 .side-period:focus-visible {
-  background: color-mix(in srgb, var(--ev, var(--accent)) 26%, transparent);
+  background: color-mix(in srgb, var(--ev, var(--accent)) 24%, var(--sheet));
+}
+
+.side-panel .timer-pill {
+  background: color-mix(in srgb, var(--ink) 6%, var(--sheet));
+  border-color: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+.side-period-time {
+  opacity: 0.85; /* el horario, legible */
+}
+
+.side-panel .timer-name {
+  opacity: 1;
 }
 
 .side-period-title {
@@ -3025,7 +3055,6 @@ body.view-tasks .side-handle {
 
 .side-period-time {
   font-size: var(--text-s);
-  opacity: 0.7;
 }
 
 /* Temporizadores fuera de Flucti */
@@ -3112,4 +3141,80 @@ body.view-tasks .side-handle {
   font-size: 0.75rem;
   text-align: center;
   opacity: 0.6;
+}
+
+/* Las listas ocultas, en chips arriba de las listas */
+.hidden-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 var(--space-s);
+}
+
+.hidden-chip {
+  max-width: 100%;
+  padding: 0.25rem 0.85rem;
+  overflow: hidden;
+  font: inherit;
+  font-size: var(--text-s);
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
+  border-radius: 999px;
+}
+
+.hidden-chip:hover,
+.hidden-chip:focus-visible {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+/* Al arrastrar el borde del menú lateral: sin seleccionar texto y con el cursor de redimensionar */
+.side-handle {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.side-resizing,
+html.side-resizing * {
+  cursor: col-resize !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+/* Novedades tras una actualización */
+.news-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: var(--space-s) 0;
+  border-top: 1px solid var(--line);
+}
+
+.news-entry:first-child {
+  border-top: 0;
+}
+
+.news-meta {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
+.news-meta strong {
+  color: var(--ink);
+}
+
+.news-name {
+  margin: 0;
+  font-size: var(--text-l);
+}
+
+.news-text {
+  margin: 0;
+  white-space: pre-line;
 }

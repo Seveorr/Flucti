@@ -59,6 +59,9 @@
       </div>
 
       <div class="tasks-inner">
+        <!-- Las listas ocultas, en chips (se dibujan desde tasks.js) -->
+        <div class="hidden-chips" id="hidden-chips" hidden aria-label="Listas ocultas" data-i18n-aria-label="list.hidden.chips"></div>
+
         <!-- Una tarjeta por lista, con sus tareas dentro (se dibujan desde tasks.js) -->
         <div class="lists-grid" id="lists-grid"></div>
       </div>
@@ -160,6 +163,21 @@
         </button>
       </header>
       <div id="list-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Novedades tras una actualización (el texto sale de changelog.js) -->
+  <dialog class="modal modal-wide" id="news-dialog" aria-labelledby="news-title">
+    <div class="modal-body">
+      <header class="modal-head">
+        <h2 class="modal-title" id="news-title" data-i18n="news.title">Flucti se ha actualizado</h2>
+        <button class="icon-btn" id="news-close" type="button" aria-label="Cerrar" data-i18n-aria-label="dialog.close">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div id="news-body"></div>
+      <button class="primary-btn" id="news-ok" type="button" data-i18n="news.close">Entendido</button>
     </div>
   </dialog>
 

@@ -382,6 +382,23 @@ const CHANGELOG = [
             en: "You can now set alarms for when timers finish, create your own or load them from your device.",
             de: "Sie können jetzt Alarme für Timer festlegen, eigene erstellen oder sie von Ihrem Gerät laden.",
         },
+        open: false,
+    },
+    {
+        version: "v.0.4.5-beta",
+        date: "28/12/2026",
+        title: {
+            es: "Personalización del color del fondo, copia de seguridad automática y listas ocultadas en chips",
+            ca: "Personalització del color del fons, còpia de seguretat automàtica i llistes ocultades en chips",
+            en: "Background color customization, automatic backup and hidden lists in chips",
+            de: "Anpassung der Hintergrundfarbe, automatische Sicherung und verborgene Listen in Chips",
+        },
+        body: {
+            es: "Ahora puedes escoger cómo cambiará el fondo de Flucti (según el color del cielo, según el sol) o si quieres un tema blanco o negro. También se ha añadido la posibilidad de hacer copias de seguridad automáticas cada cierto tiempo. Finalmente, las listas ocultadas ahora se ven en la parte superior del menú principal en forma de chips.",
+            ca: "Ara pots escollir com canviarà el fons de Flucti (segons el color del cel, segons el sol) o si vols un tema blanc o negre. També s'ha afegit la possibilitat de fer còpies de seguretat automàtiques cada cert temps. Finalment, les llistes ocultades ara es veuen a la part superior del menú principal en forma de chips.",
+            en: "You can now customize the background color of Flucti (according to the sky color, according to the sun) or choose a light or dark theme. Automatic backups have also been added at regular intervals. Finally, hidden lists are now displayed at the top of the main menu in chip form.",
+            de: "Sie können jetzt die Hintergrundfarbe von Flucti anpassen (gemäß der Himmelsfarbe,gemäß der Sonne) oder ein helles oder dunkles Thema wählen. Automatische Sicherungen wurden ebenfalls hinzugefügt. Schließlich werden verborgene Listen jetzt am oberen Rand des Hauptmenüs in Form von Chips angezeigt.",
+        },
         open: true,
-    }
+    },
 ];
